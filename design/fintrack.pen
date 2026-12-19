@@ -5686,6 +5686,1454 @@
               ]
             }
           ]
+        },
+        {
+          "type": "frame",
+          "id": "v3RoDX",
+          "x": 2290,
+          "y": 0,
+          "name": "Option H · Reference Features",
+          "layout": "vertical",
+          "gap": 20,
+          "children": [
+            {
+              "type": "frame",
+              "id": "H9RfP",
+              "name": "Option H Caption",
+              "width": 390,
+              "layout": "vertical",
+              "gap": 6,
+              "children": [
+                {
+                  "type": "text",
+                  "id": "gKKZO",
+                  "name": "Option H Title",
+                  "fill": "$text",
+                  "fontFamily": "Inter",
+                  "fontSize": 22,
+                  "fontWeight": "700",
+                  "content": "H · Same features, apna layout"
+                },
+                {
+                  "type": "text",
+                  "id": "XQwgd",
+                  "name": "Option H Desc",
+                  "width": "fill_container",
+                  "fill": "$muted",
+                  "fontFamily": "Inter",
+                  "fontSize": 13,
+                  "fontWeight": "normal",
+                  "lineHeight": 1.4,
+                  "content": "Reference ke saare features: Today, bell, amount, Debit/Credit/Transfer, categories, Date/Account/Note, For, full calculator. Layout naya: left-aligned amount, category tiles, ek context bar, avatar For row, ops strip + tall Save.",
+                  "textGrowth": "fixed-width"
+                }
+              ]
+            },
+            {
+              "type": "frame",
+              "id": "uCd2f",
+              "name": "H Screen",
+              "width": 390,
+              "height": 844,
+              "fill": "$bg",
+              "cornerRadius": 44,
+              "layout": "vertical",
+              "clip": true,
+              "children": [
+                {
+                  "id": "S2C3p",
+                  "type": "ref",
+                  "ref": "X7KZkT",
+                  "name": "H Status"
+                },
+                {
+                  "type": "frame",
+                  "id": "o0zif",
+                  "name": "H Content",
+                  "width": "fill_container",
+                  "height": "fill_container",
+                  "layout": "vertical",
+                  "gap": 12,
+                  "padding": [
+                    2,
+                    16,
+                    0,
+                    16
+                  ],
+                  "children": [
+                    {
+                      "type": "frame",
+                      "id": "HW4Og",
+                      "name": "H Top Bar",
+                      "width": "fill_container",
+                      "justifyContent": "space_between",
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "irvZO",
+                          "name": "H Today Chip",
+                          "fill": "$surface",
+                          "cornerRadius": 18,
+                          "gap": 8,
+                          "padding": [
+                            7,
+                            12,
+                            7,
+                            8
+                          ],
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "Yp4aq",
+                              "name": "H Today Ring",
+                              "width": 22,
+                              "height": 22,
+                              "fill": "#F2E8D51F",
+                              "cornerRadius": 11,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "N9TCA",
+                                  "name": "H Today Icon",
+                                  "width": 13,
+                                  "height": 13,
+                                  "library": "lucide",
+                                  "icon": "sun",
+                                  "fill": "$cream"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "text",
+                              "id": "ddYR4",
+                              "name": "H Today Label",
+                              "fill": "$muted",
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "normal",
+                              "content": "Today"
+                            },
+                            {
+                              "type": "text",
+                              "id": "R4XrNH",
+                              "name": "H Today Value",
+                              "fill": "$text",
+                              "fontFamily": "Outfit",
+                              "fontSize": 15,
+                              "fontWeight": "600",
+                              "content": "₹543"
+                            },
+                            {
+                              "type": "icon",
+                              "id": "An2hM",
+                              "name": "H Today Chevron",
+                              "width": 14,
+                              "height": 14,
+                              "library": "lucide",
+                              "icon": "chevron-right",
+                              "fill": "$faint"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "S8M03p",
+                          "name": "H Top Icons",
+                          "gap": 8,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "W8Miuw",
+                              "name": "H Privacy Button",
+                              "width": 38,
+                              "height": 38,
+                              "fill": "$surface",
+                              "cornerRadius": 19,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "eycgP",
+                                  "name": "H Privacy Icon",
+                                  "width": 18,
+                                  "height": 18,
+                                  "library": "lucide",
+                                  "icon": "eye",
+                                  "fill": "$muted"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "dtzAj",
+                              "name": "H Inbox Button",
+                              "width": 38,
+                              "height": 38,
+                              "fill": "$surface",
+                              "cornerRadius": 19,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "icon",
+                                  "id": "QqIBX",
+                                  "name": "H Inbox Icon",
+                                  "width": 18,
+                                  "height": 18,
+                                  "library": "lucide",
+                                  "icon": "bell",
+                                  "fill": "$muted"
+                                },
+                                {
+                                  "type": "ellipse",
+                                  "id": "P0qXb",
+                                  "x": 24,
+                                  "y": 7,
+                                  "name": "H Inbox Badge",
+                                  "layoutPosition": "absolute",
+                                  "width": 8,
+                                  "height": 8,
+                                  "fill": "$orange"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "xTVbJ",
+                      "name": "H Amount Block",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 4,
+                      "padding": [
+                        6,
+                        4,
+                        0,
+                        4
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "YSjdN",
+                          "name": "H Kind Tabs",
+                          "gap": 20,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "HCNZK",
+                              "name": "H Kind Debit",
+                              "layout": "vertical",
+                              "gap": 5,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "f9pxpc",
+                                  "name": "H Kind Label Debit",
+                                  "fill": "$text",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 15,
+                                  "fontWeight": "700",
+                                  "content": "Debit"
+                                },
+                                {
+                                  "type": "rectangle",
+                                  "id": "sEUkM",
+                                  "name": "H Kind Mark Debit",
+                                  "width": 18,
+                                  "height": 3,
+                                  "fill": "$cream",
+                                  "cornerRadius": 2
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "DiDDS",
+                              "name": "H Kind Credit",
+                              "layout": "vertical",
+                              "gap": 5,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "L3fSL",
+                                  "name": "H Kind Label Credit",
+                                  "fill": "$faint",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "Credit"
+                                },
+                                {
+                                  "type": "rectangle",
+                                  "id": "Ug0jg",
+                                  "name": "H Kind Mark Credit",
+                                  "width": 0,
+                                  "height": 3,
+                                  "fill": "$cream",
+                                  "cornerRadius": 2
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "FlY6Q",
+                              "name": "H Kind Transfer",
+                              "layout": "vertical",
+                              "gap": 5,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "u2tg2",
+                                  "name": "H Kind Label Transfer",
+                                  "fill": "$faint",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 15,
+                                  "fontWeight": "500",
+                                  "content": "Transfer"
+                                },
+                                {
+                                  "type": "rectangle",
+                                  "id": "nRtRw",
+                                  "name": "H Kind Mark Transfer",
+                                  "width": 0,
+                                  "height": 3,
+                                  "fill": "$cream",
+                                  "cornerRadius": 2
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "vymsu",
+                          "name": "H Amount Row",
+                          "width": "fill_container",
+                          "justifyContent": "space_between",
+                          "alignItems": "end",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "BbIYM",
+                              "name": "H Amount Value Group",
+                              "gap": 4,
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "CbueT",
+                                  "name": "H Rupee",
+                                  "fill": "$faint",
+                                  "fontFamily": "Outfit",
+                                  "fontSize": 28,
+                                  "fontWeight": "normal",
+                                  "content": "₹"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "ebpY0",
+                                  "name": "H Amount",
+                                  "fill": "$text",
+                                  "fontFamily": "Outfit",
+                                  "fontSize": 60,
+                                  "fontWeight": "500",
+                                  "letterSpacing": -2,
+                                  "lineHeight": 1,
+                                  "content": "1,250"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "hMmbf",
+                              "name": "H Expr Group",
+                              "layout": "vertical",
+                              "gap": 2,
+                              "padding": [
+                                0,
+                                0,
+                                8,
+                                0
+                              ],
+                              "alignItems": "end",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "w2XKnc",
+                                  "name": "H Expr Hint",
+                                  "fill": "$faint",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 11,
+                                  "fontWeight": "normal",
+                                  "content": "How much?"
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "xrQ1c",
+                                  "name": "H Expr",
+                                  "fill": "$muted",
+                                  "fontFamily": "Outfit",
+                                  "fontSize": 15,
+                                  "fontWeight": "normal",
+                                  "content": "1000 + 250"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "s1mm61",
+                      "name": "H Category Tiles",
+                      "width": "fill_container",
+                      "gap": 8,
+                      "clip": true,
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "o8Udz",
+                          "name": "H Cat Food",
+                          "width": 62,
+                          "height": 62,
+                          "stroke": "#FF9F0A",
+                          "strokeWidth": 1.5,
+                          "fill": "#FF9F0A26",
+                          "cornerRadius": 16,
+                          "layout": "vertical",
+                          "gap": 5,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "yfuFc",
+                              "name": "H Cat Emoji Food",
+                              "fill": "#FF9F0A",
+                              "fontFamily": "Inter",
+                              "fontSize": 20,
+                              "fontWeight": "normal",
+                              "content": "🍔"
+                            },
+                            {
+                              "type": "text",
+                              "id": "YDlJx",
+                              "name": "H Cat Label Food",
+                              "fill": "#FF9F0A",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "700",
+                              "content": "Food"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "pTY2C",
+                          "name": "H Cat Groceries",
+                          "width": 62,
+                          "height": 62,
+                          "fill": "$surface",
+                          "cornerRadius": 16,
+                          "layout": "vertical",
+                          "gap": 5,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "pvUF9",
+                              "name": "H Cat Emoji Groceries",
+                              "fill": "$muted",
+                              "fontFamily": "Inter",
+                              "fontSize": 20,
+                              "fontWeight": "normal",
+                              "content": "🛒"
+                            },
+                            {
+                              "type": "text",
+                              "id": "Cwssy",
+                              "name": "H Cat Label Groceries",
+                              "fill": "$muted",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "500",
+                              "content": "Groceries"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "Nk7UK",
+                          "name": "H Cat Personal",
+                          "width": 62,
+                          "height": 62,
+                          "fill": "$surface",
+                          "cornerRadius": 16,
+                          "layout": "vertical",
+                          "gap": 5,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "mAusp",
+                              "name": "H Cat Emoji Personal",
+                              "fill": "$muted",
+                              "fontFamily": "Inter",
+                              "fontSize": 20,
+                              "fontWeight": "normal",
+                              "content": "💇"
+                            },
+                            {
+                              "type": "text",
+                              "id": "vkoOF",
+                              "name": "H Cat Label Personal",
+                              "fill": "$muted",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "500",
+                              "content": "Personal"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "ieSwv",
+                          "name": "H Cat Travel",
+                          "width": 62,
+                          "height": 62,
+                          "fill": "$surface",
+                          "cornerRadius": 16,
+                          "layout": "vertical",
+                          "gap": 5,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "WaSID",
+                              "name": "H Cat Emoji Travel",
+                              "fill": "$muted",
+                              "fontFamily": "Inter",
+                              "fontSize": 20,
+                              "fontWeight": "normal",
+                              "content": "🚕"
+                            },
+                            {
+                              "type": "text",
+                              "id": "eYFWv",
+                              "name": "H Cat Label Travel",
+                              "fill": "$muted",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "500",
+                              "content": "Travel"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "UVRne",
+                          "name": "H Cat Shopping",
+                          "width": 62,
+                          "height": 62,
+                          "fill": "$surface",
+                          "cornerRadius": 16,
+                          "layout": "vertical",
+                          "gap": 5,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "Q8gxw",
+                              "name": "H Cat Emoji Shopping",
+                              "fill": "$muted",
+                              "fontFamily": "Inter",
+                              "fontSize": 20,
+                              "fontWeight": "normal",
+                              "content": "🛍️"
+                            },
+                            {
+                              "type": "text",
+                              "id": "siUzM",
+                              "name": "H Cat Label Shopping",
+                              "fill": "$muted",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "500",
+                              "content": "Shopping"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "yRrqD",
+                          "name": "H Cat Health",
+                          "width": 62,
+                          "height": 62,
+                          "fill": "$surface",
+                          "cornerRadius": 16,
+                          "layout": "vertical",
+                          "gap": 5,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "text",
+                              "id": "a8DjdD",
+                              "name": "H Cat Emoji Health",
+                              "fill": "$muted",
+                              "fontFamily": "Inter",
+                              "fontSize": 20,
+                              "fontWeight": "normal",
+                              "content": "💊"
+                            },
+                            {
+                              "type": "text",
+                              "id": "grF1u",
+                              "name": "H Cat Label Health",
+                              "fill": "$muted",
+                              "fontFamily": "Inter",
+                              "fontSize": 10,
+                              "fontWeight": "500",
+                              "content": "Health"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "kKfpA",
+                      "name": "H Context Bar",
+                      "width": "fill_container",
+                      "height": 42,
+                      "fill": "$surface",
+                      "cornerRadius": 14,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "CQsxL",
+                          "name": "H Ctx Date",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "stroke": "$hairline",
+                          "strokeWidth": {
+                            "right": 1
+                          },
+                          "gap": 7,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "qGeIJ",
+                              "name": "H Ctx Icon Date",
+                              "width": 15,
+                              "height": 15,
+                              "library": "lucide",
+                              "icon": "calendar",
+                              "fill": "$cream"
+                            },
+                            {
+                              "type": "text",
+                              "id": "q98uL",
+                              "name": "H Ctx Value Date",
+                              "fill": "$text",
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "600",
+                              "content": "Today"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "rhSwB",
+                          "name": "H Ctx Account",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "stroke": "$hairline",
+                          "strokeWidth": {
+                            "right": 1
+                          },
+                          "gap": 7,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "j2yDf",
+                              "name": "H Ctx Icon Account",
+                              "width": 15,
+                              "height": 15,
+                              "library": "lucide",
+                              "icon": "landmark",
+                              "fill": "$cream"
+                            },
+                            {
+                              "type": "text",
+                              "id": "UlMI7",
+                              "name": "H Ctx Value Account",
+                              "fill": "$text",
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "600",
+                              "content": "HDFC"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "EvX1p",
+                          "name": "H Ctx Note",
+                          "width": "fill_container",
+                          "height": "fill_container",
+                          "gap": 7,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "iFefC",
+                              "name": "H Ctx Icon Note",
+                              "width": 15,
+                              "height": 15,
+                              "library": "lucide",
+                              "icon": "plus",
+                              "fill": "$faint"
+                            },
+                            {
+                              "type": "text",
+                              "id": "c1ngiS",
+                              "name": "H Ctx Value Note",
+                              "fill": "$faint",
+                              "fontFamily": "Inter",
+                              "fontSize": 13,
+                              "fontWeight": "600",
+                              "content": "Note"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "Q3gdP",
+                      "name": "H For Row",
+                      "width": "fill_container",
+                      "gap": 10,
+                      "alignItems": "center",
+                      "children": [
+                        {
+                          "type": "text",
+                          "id": "y09rf",
+                          "name": "H For Label",
+                          "fill": "$faint",
+                          "fontFamily": "Inter",
+                          "fontSize": 11,
+                          "fontWeight": "700",
+                          "letterSpacing": 1.2,
+                          "content": "FOR"
+                        },
+                        {
+                          "type": "frame",
+                          "id": "drhYB",
+                          "name": "H For People",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "k6Da4S",
+                              "name": "H For Me",
+                              "cornerRadius": 20,
+                              "gap": 6,
+                              "padding": 4,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "OLrpf",
+                                  "name": "H Avatar Me",
+                                  "width": 30,
+                                  "height": 30,
+                                  "fill": "$elevated",
+                                  "cornerRadius": 15,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "tGpjh",
+                                      "name": "H Avatar Initial Me",
+                                      "fill": "$text",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 13,
+                                      "fontWeight": "700",
+                                      "content": "M"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "sVCTx",
+                              "name": "H For Mom",
+                              "stroke": "#FF9F0A",
+                              "strokeWidth": 1.2,
+                              "fill": "#FF9F0A26",
+                              "cornerRadius": 20,
+                              "gap": 6,
+                              "padding": [
+                                4,
+                                12,
+                                4,
+                                4
+                              ],
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "Ult0D",
+                                  "name": "H Avatar Mom",
+                                  "width": 30,
+                                  "height": 30,
+                                  "fill": "#FF9F0A",
+                                  "cornerRadius": 15,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "xz7jV",
+                                      "name": "H Avatar Initial Mom",
+                                      "fill": "#0B0A08",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 13,
+                                      "fontWeight": "700",
+                                      "content": "M"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "text",
+                                  "id": "k3ldv",
+                                  "name": "H For Name Mom",
+                                  "fill": "#FF9F0A",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "700",
+                                  "content": "Mom"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "k69BIS",
+                              "name": "H For Bhai",
+                              "cornerRadius": 20,
+                              "gap": 6,
+                              "padding": 4,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "j3EdpD",
+                                  "name": "H Avatar Bhai",
+                                  "width": 30,
+                                  "height": 30,
+                                  "fill": "$elevated",
+                                  "cornerRadius": 15,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "mAD2C",
+                                      "name": "H Avatar Initial Bhai",
+                                      "fill": "#FF9F0A",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 13,
+                                      "fontWeight": "700",
+                                      "content": "B"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "uwooE",
+                              "name": "H For Shree",
+                              "cornerRadius": 20,
+                              "gap": 6,
+                              "padding": 4,
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "xXerB",
+                                  "name": "H Avatar Shree",
+                                  "width": 30,
+                                  "height": 30,
+                                  "fill": "$elevated",
+                                  "cornerRadius": 15,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "text",
+                                      "id": "x9ff3s",
+                                      "name": "H Avatar Initial Shree",
+                                      "fill": "#0A84FF",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 13,
+                                      "fontWeight": "700",
+                                      "content": "S"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "RlU4F",
+                          "name": "H For More",
+                          "width": 30,
+                          "height": 30,
+                          "stroke": "#FFFFFF40",
+                          "strokeWidth": 1,
+                          "strokeDash": [
+                            3,
+                            3
+                          ],
+                          "cornerRadius": 15,
+                          "justifyContent": "center",
+                          "alignItems": "center",
+                          "children": [
+                            {
+                              "type": "icon",
+                              "id": "C5xNI",
+                              "name": "H For More Icon",
+                              "width": 14,
+                              "height": 14,
+                              "library": "lucide",
+                              "icon": "plus",
+                              "fill": "$muted"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "frame",
+                      "id": "yHxi3",
+                      "name": "H Keypad",
+                      "width": "fill_container",
+                      "layout": "vertical",
+                      "gap": 8,
+                      "padding": [
+                        4,
+                        0,
+                        0,
+                        0
+                      ],
+                      "children": [
+                        {
+                          "type": "frame",
+                          "id": "X8ukHc",
+                          "name": "H Ops Strip",
+                          "width": "fill_container",
+                          "gap": 6,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "BiUl0",
+                              "name": "H Op AC",
+                              "width": "fill_container",
+                              "height": 36,
+                              "fill": "$elevated",
+                              "cornerRadius": 12,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "jC8wx",
+                                  "name": "H Op Label AC",
+                                  "fill": "$muted",
+                                  "fontFamily": "Inter",
+                                  "fontSize": 13,
+                                  "fontWeight": "600",
+                                  "content": "AC"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "ONQcz",
+                              "name": "H Op %",
+                              "width": "fill_container",
+                              "height": 36,
+                              "fill": "$elevated",
+                              "cornerRadius": 12,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "vl4qQ",
+                                  "name": "H Op Label %",
+                                  "fill": "$cream",
+                                  "fontFamily": "Outfit",
+                                  "fontSize": 20,
+                                  "fontWeight": "600",
+                                  "content": "%"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "KEQah",
+                              "name": "H Op ÷",
+                              "width": "fill_container",
+                              "height": 36,
+                              "fill": "$elevated",
+                              "cornerRadius": 12,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "q9N5X",
+                                  "name": "H Op Label ÷",
+                                  "fill": "$cream",
+                                  "fontFamily": "Outfit",
+                                  "fontSize": 20,
+                                  "fontWeight": "600",
+                                  "content": "÷"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "m6bfPA",
+                              "name": "H Op ×",
+                              "width": "fill_container",
+                              "height": 36,
+                              "fill": "$elevated",
+                              "cornerRadius": 12,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "Rk5dG",
+                                  "name": "H Op Label ×",
+                                  "fill": "$cream",
+                                  "fontFamily": "Outfit",
+                                  "fontSize": 20,
+                                  "fontWeight": "600",
+                                  "content": "×"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "kFZhl",
+                              "name": "H Op −",
+                              "width": "fill_container",
+                              "height": 36,
+                              "fill": "$elevated",
+                              "cornerRadius": 12,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "U2IGCE",
+                                  "name": "H Op Label −",
+                                  "fill": "$cream",
+                                  "fontFamily": "Outfit",
+                                  "fontSize": 20,
+                                  "fontWeight": "600",
+                                  "content": "−"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "sCfxR",
+                              "name": "H Op +",
+                              "width": "fill_container",
+                              "height": 36,
+                              "fill": "$elevated",
+                              "cornerRadius": 12,
+                              "justifyContent": "center",
+                              "alignItems": "center",
+                              "children": [
+                                {
+                                  "type": "text",
+                                  "id": "x0w8ZF",
+                                  "name": "H Op Label +",
+                                  "fill": "$cream",
+                                  "fontFamily": "Outfit",
+                                  "fontSize": 20,
+                                  "fontWeight": "600",
+                                  "content": "+"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "frame",
+                          "id": "U4C5k",
+                          "name": "H Key Grid",
+                          "width": "fill_container",
+                          "gap": 8,
+                          "children": [
+                            {
+                              "type": "frame",
+                              "id": "ryPXu",
+                              "name": "H Digits",
+                              "width": "fill_container",
+                              "layout": "vertical",
+                              "gap": 8,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "WEx4x",
+                                  "name": "H Digit Row 7",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "id": "AqHQx",
+                                      "type": "ref",
+                                      "ref": "X7vqf",
+                                      "name": "H Key 7",
+                                      "width": "fill_container",
+                                      "height": 50,
+                                      "descendants": {
+                                        "l1JolX": {
+                                          "content": "7",
+                                          "fontSize": 24,
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "M4mAiR",
+                                      "type": "ref",
+                                      "ref": "X7vqf",
+                                      "name": "H Key 8",
+                                      "width": "fill_container",
+                                      "height": 50,
+                                      "descendants": {
+                                        "l1JolX": {
+                                          "content": "8",
+                                          "fontSize": 24,
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "RgLCV",
+                                      "type": "ref",
+                                      "ref": "X7vqf",
+                                      "name": "H Key 9",
+                                      "width": "fill_container",
+                                      "height": 50,
+                                      "descendants": {
+                                        "l1JolX": {
+                                          "content": "9",
+                                          "fontSize": 24,
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "hQ8sz",
+                                  "name": "H Digit Row 4",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "id": "flu8f",
+                                      "type": "ref",
+                                      "ref": "X7vqf",
+                                      "name": "H Key 4",
+                                      "width": "fill_container",
+                                      "height": 50,
+                                      "descendants": {
+                                        "l1JolX": {
+                                          "content": "4",
+                                          "fontSize": 24,
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "tDsTd",
+                                      "type": "ref",
+                                      "ref": "X7vqf",
+                                      "name": "H Key 5",
+                                      "width": "fill_container",
+                                      "height": 50,
+                                      "descendants": {
+                                        "l1JolX": {
+                                          "content": "5",
+                                          "fontSize": 24,
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "BGsbv",
+                                      "type": "ref",
+                                      "ref": "X7vqf",
+                                      "name": "H Key 6",
+                                      "width": "fill_container",
+                                      "height": 50,
+                                      "descendants": {
+                                        "l1JolX": {
+                                          "content": "6",
+                                          "fontSize": 24,
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "Vbi1J",
+                                  "name": "H Digit Row 1",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "id": "I3ySzL",
+                                      "type": "ref",
+                                      "ref": "X7vqf",
+                                      "name": "H Key 1",
+                                      "width": "fill_container",
+                                      "height": 50,
+                                      "descendants": {
+                                        "l1JolX": {
+                                          "content": "1",
+                                          "fontSize": 24,
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "AtuNM",
+                                      "type": "ref",
+                                      "ref": "X7vqf",
+                                      "name": "H Key 2",
+                                      "width": "fill_container",
+                                      "height": 50,
+                                      "descendants": {
+                                        "l1JolX": {
+                                          "content": "2",
+                                          "fontSize": 24,
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "O6AWre",
+                                      "type": "ref",
+                                      "ref": "X7vqf",
+                                      "name": "H Key 3",
+                                      "width": "fill_container",
+                                      "height": 50,
+                                      "descendants": {
+                                        "l1JolX": {
+                                          "content": "3",
+                                          "fontSize": 24,
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "DdGN0",
+                                  "name": "H Digit Row 00",
+                                  "width": "fill_container",
+                                  "gap": 8,
+                                  "children": [
+                                    {
+                                      "id": "c7tqUC",
+                                      "type": "ref",
+                                      "ref": "X7vqf",
+                                      "name": "H Key 00",
+                                      "width": "fill_container",
+                                      "height": 50,
+                                      "descendants": {
+                                        "l1JolX": {
+                                          "content": "00",
+                                          "fontSize": 24,
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "JMgeB",
+                                      "type": "ref",
+                                      "ref": "X7vqf",
+                                      "name": "H Key 0",
+                                      "width": "fill_container",
+                                      "height": 50,
+                                      "descendants": {
+                                        "l1JolX": {
+                                          "content": "0",
+                                          "fontSize": 24,
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "id": "m914A",
+                                      "type": "ref",
+                                      "ref": "X7vqf",
+                                      "name": "H Key .",
+                                      "width": "fill_container",
+                                      "height": 50,
+                                      "descendants": {
+                                        "l1JolX": {
+                                          "content": ".",
+                                          "fontSize": 24,
+                                          "fontWeight": "500"
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "frame",
+                              "id": "iUH8P",
+                              "name": "H Side Column",
+                              "width": 84,
+                              "height": "fill_container",
+                              "layout": "vertical",
+                              "gap": 8,
+                              "children": [
+                                {
+                                  "type": "frame",
+                                  "id": "zugVz",
+                                  "name": "H Delete Key",
+                                  "width": "fill_container",
+                                  "height": 50,
+                                  "fill": "$elevated",
+                                  "cornerRadius": 16,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "e3SuBf",
+                                      "name": "H Delete Icon",
+                                      "width": 22,
+                                      "height": 22,
+                                      "library": "lucide",
+                                      "icon": "delete",
+                                      "fill": "$cream"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "frame",
+                                  "id": "LxliK",
+                                  "name": "H Save Key",
+                                  "width": "fill_container",
+                                  "height": "fill_container",
+                                  "fill": "$orange",
+                                  "cornerRadius": 18,
+                                  "layout": "vertical",
+                                  "gap": 6,
+                                  "justifyContent": "center",
+                                  "alignItems": "center",
+                                  "children": [
+                                    {
+                                      "type": "icon",
+                                      "id": "QZ9G4",
+                                      "name": "H Save Icon",
+                                      "width": 26,
+                                      "height": 26,
+                                      "library": "lucide",
+                                      "icon": "check",
+                                      "fill": "#0B0A08"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "Uo3ns",
+                                      "name": "H Save Label",
+                                      "fill": "#0B0A08",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 15,
+                                      "fontWeight": "700",
+                                      "content": "Save"
+                                    },
+                                    {
+                                      "type": "text",
+                                      "id": "zhoC7",
+                                      "name": "H Save For",
+                                      "fill": "#0B0A08B3",
+                                      "fontFamily": "Inter",
+                                      "fontSize": 11,
+                                      "fontWeight": "600",
+                                      "content": "for Mom"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "YZKym",
+                  "type": "ref",
+                  "ref": "Vy7Xy",
+                  "name": "H Tab Bar"
+                }
+              ]
+            }
+          ]
         }
       ]
     }
