@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core:
+    name: Core tests (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test FintrackCore
+        working-directory: FintrackCore
+        run: swift test
+
+  app:
+    name: App build + unit tests (iOS Simulator)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode version
+        run: xcodebuild -version
+      - name: Pick a simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r,l in d.items() if 'iOS' in r for x in l if x['name'].startswith('iPhone')))")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Build and run unit tests
+        run: |
+          xcodebuild test \
+            -project Fintrack.xcodeproj \
+            -scheme Fintrack \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -only-testing:FintrackTests \
+            CODE_SIGNING_ALLOWED=NO \
+            | tail -n 60
+          exit ${PIPESTATUS[0]}
