@@ -14,7 +14,7 @@ struct AmountText: View {
 
     var body: some View {
         Text(privacy ? "₹•••" : (compact ? Money.compact(paise) : Money.format(paise, sign: sign)))
-            .scaledFont(size, weight: weight, design: .rounded)
+            .font(Theme.Font.amount(size, weight: weight))
             .foregroundStyle(color)
             .monospacedDigit()
             .contentTransition(.numericText(value: Double(paise)))
@@ -51,8 +51,8 @@ struct PillChip: View {
             action()
         } label: {
             HStack(spacing: 6) {
-                if let symbol { Image(systemName: symbol).scaledFont(12, weight: .bold) }
-                Text(title).scaledFont(15, weight: .semibold)
+                if let symbol { Image(systemName: symbol).font(.caption.weight(.bold)) }
+                Text(title).font(.subheadline.weight(.semibold))
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
@@ -95,12 +95,12 @@ struct SectionHeader: View {
     var body: some View {
         HStack {
             Text(title.uppercased())
-                .scaledFont(12, weight: .bold)
+                .font(.caption.weight(.bold))
                 .tracking(1.2)
                 .foregroundStyle(Theme.textSecondary)
             Spacer()
             if let trailing {
-                Text(trailing).scaledFont(12, weight: .semibold).foregroundStyle(Theme.textSecondary)
+                Text(trailing).font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
             }
         }
     }
@@ -113,11 +113,11 @@ struct EmptyState: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: symbol)
-                .scaledFont(40, weight: .light)
+                .font(.system(size: 40, weight: .light))
                 .foregroundStyle(Theme.brandGradient)
                 .symbolEffect(.pulse, options: .repeating)
-            Text(title).scaledFont(17, weight: .semibold)
-            Text(message).scaledFont(15).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
+            Text(title).font(.headline)
+            Text(message).font(.subheadline).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
         }
         .padding(40)
         .frame(maxWidth: .infinity)
@@ -132,9 +132,9 @@ struct PrivacyToggle: View {
             withAnimation(Theme.Motion.spring) { privacy.toggle() }
         } label: {
             Image(systemName: privacy ? "eye.slash.fill" : "eye.fill")
-                .scaledFont(15, weight: .semibold)
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(privacy ? Theme.accent : Theme.textSecondary)
-                .scaledFrame(width: 34, height: 34)
+                .frame(width: 38, height: 38)
                 .background(Theme.elevated, in: Circle())
                 .contentTransition(.symbolEffect(.replace))
         }
@@ -191,14 +191,14 @@ struct ToastView: View {
         if let toast = toasts.current {
             HStack(spacing: 10) {
                 Image(systemName: toast.symbol).foregroundStyle(Theme.accent)
-                Text(toast.message).scaledFont(15, weight: .semibold).lineLimit(1)
+                Text(toast.message).font(.subheadline.weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 8)
                 if let title = toast.actionTitle {
                     Button(title) {
                         Haptics.tap()
                         toasts.performAction()
                     }
-                    .scaledFont(15, weight: .bold)
+                    .font(.subheadline.weight(.bold))
                     .foregroundStyle(Theme.accent)
                 }
             }

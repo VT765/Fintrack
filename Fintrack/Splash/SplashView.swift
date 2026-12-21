@@ -38,7 +38,7 @@ struct SplashView: View {
                 }
 
                 Text("Every rupee, on track.")
-                    .scaledFont(15, weight: .medium)
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(Theme.textSecondary)
                     .opacity(tagline ? 1 : 0)
                     .offset(y: tagline ? 0 : 6)

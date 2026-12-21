@@ -35,7 +35,7 @@ struct BankSettings: View {
 
             Section {
                 VStack(alignment: .leading, spacing: 14) {
-                    Label("Bank SMS", systemImage: "message").scaledFont(17, weight: .semibold)
+                    Label("Bank SMS", systemImage: "message").font(.headline)
                     step(1, "New automation",
                          "Open Shortcuts → Automation → + → Message. Under “Message Contains” type “Rs.”, choose “Run Immediately”, then Next. Banks word payments differently (“Sent”, “debited”, “Dr.”), but almost all write “Rs.”.")
                     step(2, "Add Fintrack's action",
@@ -48,7 +48,7 @@ struct BankSettings: View {
 
             Section {
                 VStack(alignment: .leading, spacing: 14) {
-                    Label("Bank email", systemImage: "envelope").scaledFont(17, weight: .semibold)
+                    Label("Bank email", systemImage: "envelope").font(.headline)
                     step(1, "New automation",
                          "Shortcuts → Automation → + → Email. Set “Sender” to your bank's alert address (for example alerts@hdfcbank.net), or “Subject Contains” to “transaction”. Choose “Run Immediately”, then Next.")
                     step(2, "Add Fintrack's action",
@@ -106,12 +106,12 @@ struct BankSettings: View {
                 ForEach(inbox.log) { item in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text(item.outcome).scaledFont(15, weight: .semibold)
+                            Text(item.outcome).font(.subheadline.weight(.semibold))
                                 .foregroundStyle(item.isSkip ? Theme.textSecondary : Theme.textPrimary)
                             Spacer()
-                            Text(item.date, format: .relative(presentation: .named)).scaledFont(12).foregroundStyle(Theme.textTertiary)
+                            Text(item.date, format: .relative(presentation: .named)).font(.caption).foregroundStyle(Theme.textTertiary)
                         }
-                        Text(item.preview).scaledFont(12).foregroundStyle(Theme.textTertiary).lineLimit(2)
+                        Text(item.preview).font(.caption).foregroundStyle(Theme.textTertiary).lineLimit(2)
                     }
                     .padding(.vertical, 2)
                 }
@@ -120,7 +120,7 @@ struct BankSettings: View {
                     Text("Recent messages")
                     Spacer()
                     if !inbox.log.isEmpty {
-                        Button("Clear") { inbox.clearLog() }.scaledFont(12, weight: .semibold).textCase(nil)
+                        Button("Clear") { inbox.clearLog() }.font(.caption.weight(.semibold)).textCase(nil)
                     }
                 }
             } footer: {
@@ -166,7 +166,7 @@ struct BankSettings: View {
             Spacer()
             Text(value.isEmpty ? "—" : value).fontWeight(.semibold).multilineTextAlignment(.trailing)
         }
-        .scaledFont(15)
+        .font(.subheadline)
     }
 
     private func accountName(_ id: String?) -> String {
@@ -176,13 +176,13 @@ struct BankSettings: View {
     private func step(_ n: Int, _ title: String, _ detail: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(n)")
-                .scaledFont(14, weight: .heavy, design: .rounded)
+                .font(.system(size: 14, weight: .heavy, design: .rounded))
                 .foregroundStyle(.black)
                 .frame(width: 26, height: 26)
                 .background(Color.white, in: Circle())
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).scaledFont(15, weight: .bold)
-                Text(detail).scaledFont(13).foregroundStyle(Theme.textSecondary)
+                Text(title).font(.subheadline.weight(.bold))
+                Text(detail).font(.footnote).foregroundStyle(Theme.textSecondary)
             }
         }
         .accessibilityElement(children: .combine)

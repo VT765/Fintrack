@@ -44,7 +44,7 @@ struct SettingsScreen: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Wordmark(size: 15)
                         Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0") · Offline · No ads")
-                            .scaledFont(12).foregroundStyle(Theme.textSecondary)
+                            .font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
                 .padding(.vertical, 4)
@@ -145,7 +145,7 @@ struct AccountsSettings: View {
         HStack {
             Label(a.name, systemImage: a.kind.symbol).foregroundStyle(Theme.textPrimary)
             Spacer()
-            Text("Opening \(Money.format(a.openingBalance))").scaledFont(12).foregroundStyle(Theme.textSecondary)
+            Text("Opening \(Money.format(a.openingBalance))").font(.caption).foregroundStyle(Theme.textSecondary)
         }
     }
 }
@@ -267,7 +267,7 @@ struct CategoriesSettings: View {
                             CategoryBadge(icon: c.icon, color: c.colorHex, size: 34)
                             Text(c.name)
                             Spacer()
-                            if c.pinned { Image(systemName: "pin.fill").scaledFont(12).foregroundStyle(Theme.accent) }
+                            if c.pinned { Image(systemName: "pin.fill").font(.caption).foregroundStyle(Theme.accent) }
                         }
                     }
                     .swipeActions(edge: .leading) {

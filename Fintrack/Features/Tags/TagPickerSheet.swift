@@ -63,11 +63,11 @@ struct TagPickerSheet: View {
                     }
 
                     if !search.isEmpty, liveTags.isEmpty, !canCreate {
-                        Text("No match").scaledFont(15).foregroundStyle(Theme.textTertiary)
+                        Text("No match").font(.subheadline).foregroundStyle(Theme.textTertiary)
                     }
 
                     Text("Tap a tag to add it, or + to make a new one. Hold a tag to pin it: a pinned tag shows a pin and is added to every new entry until you unpin it — handy during a trip.")
-                        .scaledFont(13).foregroundStyle(Theme.textSecondary)
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
                 }
                 .padding(20)
             }
@@ -106,7 +106,7 @@ struct TagPickerSheet: View {
         HStack {
             Button(action: create) {
                 Label("Create #\(newName)", systemImage: "plus.circle.fill")
-                    .scaledFont(17, weight: .semibold)
+                    .font(.body.weight(.semibold))
                     .foregroundStyle(Theme.textPrimary)
             }
             Spacer()
@@ -116,7 +116,7 @@ struct TagPickerSheet: View {
                 }
             } label: {
                 Text("in \(liveGroups.first { $0.id == newGroupId }?.name ?? "Group")")
-                    .scaledFont(15, weight: .semibold)
+                    .font(.subheadline.weight(.semibold))
             }
         }
         .padding(14)
@@ -126,7 +126,7 @@ struct TagPickerSheet: View {
     private func group<C: View>(_ title: String, symbol: String, @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                Image(systemName: symbol).scaledFont(12, weight: .bold).foregroundStyle(Theme.textSecondary)
+                Image(systemName: symbol).font(.caption.weight(.bold)).foregroundStyle(Theme.textSecondary)
                 SectionHeader(title: title)
             }
             FlowLayout(spacing: 8) { content() }
@@ -169,7 +169,7 @@ struct TagPickerSheet: View {
             showAddTag = true
         } label: {
             Image(systemName: "plus")
-                .scaledFont(13, weight: .bold)
+                .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(Theme.textPrimary)
                 .frame(width: 34, height: 34)
                 .background(Theme.elevated, in: Circle())

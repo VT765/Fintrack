@@ -80,7 +80,7 @@ struct QuickAddScreen: View {
     }
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 14) {
             header
             KindSwitcher(kind: $model.kind, namespace: ns)
             amountDisplay
@@ -177,27 +177,27 @@ struct QuickAddScreen: View {
         HStack(spacing: 10) {
             if !isMainScreen {
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark").scaledFont(15, weight: .bold)
-                        .scaledFrame(width: 34, height: 34).background(Theme.elevated, in: Circle())
+                    Image(systemName: "xmark").font(.system(size: 15, weight: .bold))
+                        .frame(width: 38, height: 38).background(Theme.elevated, in: Circle())
                 }
                 .buttonStyle(PressableStyle())
-                Text(draft == nil ? "Edit entry" : "Bank entry").scaledFont(17, weight: .semibold)
+                Text(draft == nil ? "Edit entry" : "Bank entry").font(.headline)
             } else {
                 HStack(spacing: 8) {
-                    Circle().fill(Theme.brandGradient).scaledFrame(width: 8, height: 8)
-                    Text("Today").scaledFont(15, weight: .medium).foregroundStyle(Theme.textSecondary)
-                    AmountText(paise: todaySpent, size: 14, weight: .bold)
+                    Circle().fill(Theme.brandGradient).frame(width: 8, height: 8)
+                    Text("Today").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSecondary)
+                    AmountText(paise: todaySpent, size: 15, weight: .bold)
                 }
-                .padding(.horizontal, 12)
-                .scaledFrame(height: 34)
+                .padding(.horizontal, 14)
+                .frame(height: 38)
                 .background(Theme.elevated, in: Capsule())
             }
             Spacer()
             if model.isEditing {
                 Button(role: .destructive) { deleteEditing() } label: {
-                    Image(systemName: "trash").scaledFont(15, weight: .semibold)
+                    Image(systemName: "trash").font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.red)
-                        .scaledFrame(width: 34, height: 34).background(Theme.elevated, in: Circle())
+                        .frame(width: 38, height: 38).background(Theme.elevated, in: Circle())
                 }
                 .buttonStyle(PressableStyle())
             }
@@ -214,7 +214,7 @@ struct QuickAddScreen: View {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 rupee
                 Text(bigAmount)
-                    .scaledFont(58, weight: .bold, design: .rounded)
+                    .font(Theme.Font.amount(66, weight: .bold))
                     .foregroundStyle(model.calc.isEmpty ? Theme.textTertiary : Theme.color(for: model.kind))
                     .contentTransition(.numericText())
                     .lineLimit(1)
@@ -230,14 +230,14 @@ struct QuickAddScreen: View {
             subtitleLine
         }
         .frame(maxWidth: .infinity)
-        .scaledFrame(minHeight: 86)
+        .frame(minHeight: 96)
         .padding(.horizontal, 24)
         .animation(Theme.Motion.snappy, value: model.tagIds)
     }
 
     private var rupee: some View {
         Text("₹")
-            .scaledFont(30, weight: .medium, design: .rounded)
+            .font(Theme.Font.amount(34, weight: .medium))
             .foregroundStyle(Theme.textSecondary)
     }
 
@@ -256,13 +256,13 @@ struct QuickAddScreen: View {
             }
             if !text.isEmpty || tags.isEmpty {
                 Text(text.isEmpty ? " " : text)
-                    .scaledFont(16, weight: .medium, design: .rounded)
+                    .font(.system(size: 16, weight: .medium, design: .rounded))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(1)
                     .contentTransition(.interpolate)
             }
         }
-        .scaledFrame(height: 26)
+        .frame(height: 26)
     }
 
     private var selectedTags: [(id: UUID, name: String)] {
@@ -288,7 +288,7 @@ struct QuickAddScreen: View {
         if let flying {
             GeometryReader { geo in
                 Text(flying)
-                    .scaledFont(40, weight: .bold, design: .rounded)
+                    .font(Theme.Font.amount(40, weight: .bold))
                     .foregroundStyle(Theme.accent)
                     .scaleEffect(1 - 0.8 * flyProgress)
                     .opacity(1 - Double(flyProgress) * 0.9)

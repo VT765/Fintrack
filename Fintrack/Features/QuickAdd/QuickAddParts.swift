@@ -14,10 +14,10 @@ struct KindSwitcher: View {
                     withAnimation(Theme.Motion.spring) { kind = k }
                 } label: {
                     Text(k.title)
-                        .scaledFont(15, weight: .semibold)
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(selected ? Color.black : Theme.textSecondary)
                         .frame(maxWidth: .infinity)
-                        .scaledFrame(height: 32)
+                        .frame(height: 36)
                         .background {
                             if selected {
                                 Capsule().fill(tint(k))
@@ -86,11 +86,11 @@ struct CategoryRail: View {
                 } label: {
                     VStack(spacing: 6) {
                         Image(systemName: "square.grid.2x2")
-                            .scaledFont(19, weight: .medium)
+                            .font(.system(size: 22, weight: .medium))
                             .foregroundStyle(Theme.textPrimary)
-                            .scaledFrame(width: 50, height: 50)
+                            .frame(width: 56, height: 56)
                             .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        Text("More").scaledFont(11, weight: .medium).foregroundStyle(Theme.textSecondary)
+                        Text("More").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.textSecondary)
                     }
                     .contentShape(Rectangle())
                 }
@@ -100,7 +100,7 @@ struct CategoryRail: View {
             }
         }
         .padding(.vertical, 4)
-        .scaledFrame(height: 82)
+        .frame(height: 92)
         .opacity(dimmed ? 0.35 : 1)
         .sheet(isPresented: $showAll) {
             CategoryDrawer(categories: categories, subcategories: subcategories, isSelected: isSelected,
@@ -140,9 +140,9 @@ struct CategoryDrawer: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 HStack {
-                    Text("Categories").scaledFont(17, weight: .semibold)
+                    Text("Categories").font(.headline)
                     Spacer()
-                    Text("Hold for sub-categories").scaledFont(12).foregroundStyle(Theme.textSecondary)
+                    Text("Hold for sub-categories").font(.caption).foregroundStyle(Theme.textSecondary)
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 16) {
                     ForEach(categories) { c in
@@ -173,20 +173,20 @@ struct CategoryTile: View {
         let color = Theme.categoryIcon(category.colorHex)
         VStack(spacing: 6) {
             ZStack(alignment: .topTrailing) {
-                CategoryGlyph(icon: category.icon, tint: color, size: 21)
-                    .scaledFrame(width: 50, height: 50)
+                CategoryGlyph(icon: category.icon, tint: color, size: 24)
+                    .frame(width: 56, height: 56)
                     .background(color.opacity(selected ? 0.3 : 0.14),
                                 in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .strokeBorder(selected ? color : .clear, lineWidth: 2))
                 if hasSubs {
                     Circle().fill(selected ? color : Theme.textTertiary)
-                        .scaledFrame(width: 6, height: 6)
+                        .frame(width: 6, height: 6)
                         .offset(x: -6, y: 6)
                 }
             }
             Text(subtitle ?? category.name)
-                .scaledFont(11, weight: selected ? .bold : .medium)
+                .font(.system(size: 11, weight: selected ? .bold : .medium))
                 .foregroundStyle(selected ? Theme.textPrimary : Theme.textSecondary)
                 .lineLimit(1)
                 .frame(maxWidth: 68)
@@ -212,8 +212,8 @@ struct SubcategorySheet: View {
             HStack(spacing: 12) {
                 CategoryBadge(icon: parent.icon, color: parent.colorHex, size: 44)
                 VStack(alignment: .leading) {
-                    Text(parent.name).scaledFont(17, weight: .semibold)
-                    Text("Pick a sub-category (optional)").scaledFont(12).foregroundStyle(Theme.textSecondary)
+                    Text(parent.name).font(.headline)
+                    Text("Pick a sub-category (optional)").font(.caption).foregroundStyle(Theme.textSecondary)
                 }
             }
             FlowLayout(spacing: 8) {
@@ -251,16 +251,16 @@ struct TransferPicker: View {
                 }
             } label: {
                 Image(systemName: "arrow.left.arrow.right")
-                    .scaledFont(14, weight: .bold)
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(.black)
-                    .scaledFrame(width: 36, height: 36)
+                    .frame(width: 36, height: 36)
                     .background(Theme.blue, in: Circle())
                     .rotationEffect(.degrees(spin))
             }
             .buttonStyle(PressableStyle())
             side(title: "To", selection: $to, exclude: from)
         }
-        .scaledFrame(height: 82)
+        .frame(height: 92)
     }
 
     private func side(title: String, selection: Binding<UUID?>, exclude: UUID?) -> some View {
@@ -271,10 +271,10 @@ struct TransferPicker: View {
             }
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                Text(title.uppercased()).scaledFont(11, weight: .bold).tracking(1).foregroundStyle(Theme.textSecondary)
+                Text(title.uppercased()).font(.caption2.weight(.bold)).tracking(1).foregroundStyle(Theme.textSecondary)
                 HStack(spacing: 6) {
                     Image(systemName: acct?.kind.symbol ?? "questionmark").foregroundStyle(Theme.blue)
-                    Text(acct?.name ?? "Choose").scaledFont(15, weight: .semibold).lineLimit(1)
+                    Text(acct?.name ?? "Choose").font(.subheadline.weight(.semibold)).lineLimit(1)
                 }
                 .foregroundStyle(Theme.textPrimary)
             }
@@ -297,16 +297,16 @@ struct MetaSegment: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
-                .scaledFont(13, weight: .semibold)
+                .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(dimmed ? Theme.textSecondary : Theme.textPrimary)
             Text(title)
-                .scaledFont(13, weight: .semibold)
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(dimmed ? Theme.textSecondary : Theme.textPrimary)
                 .lineLimit(1)
         }
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity)
-        .scaledFrame(height: 40)
+        .frame(height: 44)
         .contentShape(Rectangle())
     }
 }
@@ -320,7 +320,7 @@ struct MetaBar<Content: View>: View {
             Group(subviews: content) { subviews in
                 ForEach(Array(subviews.enumerated()), id: \.offset) { i, sub in
                     if i > 0 {
-                        Rectangle().fill(Theme.separator).scaledFrame(width: 1, height: 22)
+                        Rectangle().fill(Theme.separator).frame(width: 1, height: 22)
                     }
                     sub
                 }
@@ -344,7 +344,7 @@ struct DateSheet: View {
                     date = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now; dismiss()
                 }
                 Spacer()
-                Button("Done") { dismiss() }.scaledFont(17, weight: .semibold)
+                Button("Done") { dismiss() }.font(.headline)
             }
             DatePicker("Date", selection: $date, in: ...Date.now, displayedComponents: [.date])
                 .datePickerStyle(.graphical)
@@ -370,14 +370,14 @@ struct TagChips: View {
                 } label: {
                     HStack(spacing: 3) {
                         if pinned.contains(t.id) {
-                            Image(systemName: "pin.fill").scaledFont(9, weight: .bold).foregroundStyle(Theme.textSecondary)
+                            Image(systemName: "pin.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.textSecondary)
                         }
-                        Text("#\(t.name)").scaledFont(13, weight: .semibold).lineLimit(1)
-                        Image(systemName: "xmark").scaledFont(8, weight: .heavy).opacity(0.6)
+                        Text("#\(t.name)").font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                        Image(systemName: "xmark").font(.system(size: 8, weight: .heavy)).opacity(0.6)
                     }
                     .foregroundStyle(Theme.textPrimary)
                     .padding(.horizontal, 9)
-                    .scaledFrame(height: 26)
+                    .frame(height: 26)
                     .background(Theme.elevated, in: Capsule())
                 }
                 .buttonStyle(PressableStyle())
@@ -401,7 +401,7 @@ struct Keypad: View {
     let onKey: (Calculator.Key) -> Void
     let onSave: () -> Void
 
-    @Scaled private var keyHeight: CGFloat = 48
+    private let keyHeight: CGFloat = 54
 
     var body: some View {
         VStack(spacing: 8) {
@@ -435,7 +435,7 @@ struct Keypad: View {
 
     private func keyFace<L: View>(_ content: L) -> some View {
         content
-            .scaledFont(23, weight: .medium, design: .rounded)
+            .font(Theme.Font.amount(26, weight: .medium))
             .foregroundStyle(Theme.textPrimary)
             .frame(maxWidth: .infinity)
             .frame(height: keyHeight)
@@ -464,10 +464,10 @@ struct Keypad: View {
     private func opKey(_ title: String, _ k: Calculator.Key, tint: Color = Theme.textPrimary, label: String) -> some View {
         Button { onKey(k) } label: {
             Text(title)
-                .scaledFont(18, weight: .semibold, design: .rounded)
+                .font(.system(size: 18, weight: .semibold, design: .rounded))
                 .foregroundStyle(tint)
                 .frame(maxWidth: .infinity)
-                .scaledFrame(height: 34)
+                .frame(height: 38)
                 .background(Theme.elevated, in: Capsule())
         }
         .buttonStyle(KeyStyle())
@@ -477,9 +477,9 @@ struct Keypad: View {
     private var saveKey: some View {
         Button(action: onSave) {
             VStack(spacing: 4) {
-                Image(systemName: "checkmark").scaledFont(18, weight: .bold)
-                Text(saveTitle).scaledFont(16, weight: .bold, design: .rounded)
-                Text(saveSubtitle).scaledFont(10, weight: .semibold)
+                Image(systemName: "checkmark").font(.system(size: 20, weight: .bold))
+                Text(saveTitle).font(.system(size: 17, weight: .bold, design: .rounded))
+                Text(saveSubtitle).font(.system(size: 10, weight: .semibold))
                     .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8).opacity(0.75)
                     .padding(.horizontal, 4)
             }
@@ -534,8 +534,8 @@ struct CalculatorToggle: View {
         } label: {
             CalculatorGlyph()
                 .foregroundStyle(isOn ? Color.black : Theme.textPrimary)
-                .scaledFrame(width: 15, height: 19)
-                .scaledFrame(width: 34, height: 34)
+                .frame(width: 15, height: 19)
+                .frame(width: 34, height: 34)
                 .background(Circle().fill(isOn ? Color.white : Theme.surface))
                 .overlay(Circle().strokeBorder(isOn ? .clear : Theme.separator))
         }

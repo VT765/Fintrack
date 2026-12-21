@@ -101,7 +101,7 @@ extension View {
 struct FintrackTabBar: View {
     @Binding var selection: AppTab
 
-    static let height: CGFloat = 58
+    static let height: CGFloat = 64
     /// Space each screen keeps clear at the bottom: the pill plus its gap.
     static let room: CGFloat = height + 8
 
@@ -112,7 +112,7 @@ struct FintrackTabBar: View {
             }
         }
         .padding(.horizontal, 6)
-        .scaledFrame(height: Self.height)
+        .frame(height: Self.height)
         .background(Theme.surface, in: Capsule())
         .overlay(Capsule().strokeBorder(Theme.separator, lineWidth: 1))
         .padding(.horizontal, 16)
@@ -127,9 +127,9 @@ struct FintrackTabBar: View {
             VStack(spacing: 3) {
                 Image(systemName: tab.symbol)
                     .symbolVariant(.none)
-                    .scaledFont(18, weight: on ? .semibold : .regular)
-                    .scaledFrame(height: 22)
-                Text(tab.title).scaledFont(10, weight: on ? .semibold : .medium)
+                    .font(.system(size: 20, weight: on ? .semibold : .regular))
+                    .frame(height: 24)
+                Text(tab.title).font(.system(size: 10, weight: on ? .semibold : .medium))
             }
             .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -147,9 +147,9 @@ struct FintrackTabBar: View {
             select(.add)
         } label: {
             Image(systemName: "plus")
-                .scaledFont(20, weight: .bold)
+                .font(.system(size: 22, weight: .bold))
                 .foregroundStyle(.black)
-                .scaledFrame(width: 44, height: 44)
+                .frame(width: 48, height: 48)
                 .background(Circle().fill(Color.white))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())

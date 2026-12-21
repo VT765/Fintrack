@@ -115,7 +115,7 @@ struct DuesScreen: View {
             }
         } header: {
             HStack(spacing: 6) {
-                Image(systemName: symbol).scaledFont(12, weight: .bold).foregroundStyle(Theme.textSecondary)
+                Image(systemName: symbol).font(.caption.weight(.bold)).foregroundStyle(Theme.textSecondary)
                 SectionHeader(title: title, trailing: pending > 0 ? Money.format(pending) + " pending" : nil)
             }
             .padding(.horizontal, -16)
@@ -136,7 +136,7 @@ struct DuesScreen: View {
 
     private func hint(_ text: String) -> some View {
         Text(text)
-            .scaledFont(13).foregroundStyle(Theme.textSecondary)
+            .font(.footnote).foregroundStyle(Theme.textSecondary)
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
@@ -152,11 +152,11 @@ struct DueTotalCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: symbol)
-                .scaledFont(13, weight: .bold)
+                .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(.black)
                 .frame(width: 28, height: 28)
                 .background(tint, in: Circle())
-            Text(title).scaledFont(12, weight: .medium).foregroundStyle(Theme.textSecondary)
+            Text(title).font(.caption.weight(.medium)).foregroundStyle(Theme.textSecondary)
             AmountText(paise: amount, size: 24, weight: .bold)
         }
         .padding(16)
@@ -180,8 +180,8 @@ struct PersonDueRow: View {
             HStack(spacing: 12) {
                 Avatar(name: person.name, kind: person.kind, size: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(person.name).scaledFont(15, weight: .semibold)
-                    Text(status).scaledFont(12).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                    Text(person.name).font(.subheadline.weight(.semibold))
+                    Text(status).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
                 }
                 Spacer()
                 AmountText(paise: abs(amount), size: 16, weight: .bold,
@@ -192,7 +192,7 @@ struct PersonDueRow: View {
             VStack(alignment: .trailing, spacing: 6) {
                 if amount > 0, let onSettle {
                     Button("Settle", action: onSettle)
-                        .scaledFont(12, weight: .bold)
+                        .font(.caption.weight(.bold))
                         .foregroundStyle(.black)
                         .padding(.horizontal, 10).padding(.vertical, 4)
                         .background(Theme.green, in: Capsule())
@@ -200,7 +200,7 @@ struct PersonDueRow: View {
                         .accessibilityLabel("Settle \(person.name)")
                 }
             }
-            Image(systemName: "chevron.right").scaledFont(12, weight: .bold).foregroundStyle(Theme.textTertiary)
+            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 14)
@@ -264,24 +264,24 @@ struct SettleSheet: View {
                     HStack(spacing: 12) {
                         Avatar(name: person.name, kind: person.kind, size: 44)
                         VStack(alignment: .leading) {
-                            Text(person.name).scaledFont(17, weight: .semibold)
+                            Text(person.name).font(.headline)
                             Text(incoming ? "Owes you \(Money.format(pending))" : "You owe \(Money.format(-pending))")
-                                .scaledFont(15).foregroundStyle(Theme.textSecondary)
+                                .font(.subheadline).foregroundStyle(Theme.textSecondary)
                         }
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         SectionHeader(title: incoming ? "Amount received" : "Amount paid")
                         HStack {
-                            Text("₹").scaledFont(30, weight: .semibold, design: .rounded).foregroundStyle(Theme.textSecondary)
+                            Text("₹").font(Theme.Font.amount(30)).foregroundStyle(Theme.textSecondary)
                             TextField("0", text: $text)
                                 .keyboardType(.decimalPad)
-                                .scaledFont(36, weight: .bold, design: .rounded)
+                                .font(Theme.Font.amount(36, weight: .bold))
                                 .accessibilityLabel(incoming ? "Amount received" : "Amount paid")
                         }
                         .padding(14)
                         .background(Theme.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
                         if incoming, amount > pending, pending > 0 {
-                            Text("That's more than they owe.").scaledFont(13).foregroundStyle(Theme.red)
+                            Text("That's more than they owe.").font(.footnote).foregroundStyle(Theme.red)
                         }
                     }
                     if amount > 0 {
@@ -304,7 +304,7 @@ struct SettleSheet: View {
                                 ForEach(Rest.allCases) { Text($0.title).tag($0) }
                             }
                             .pickerStyle(.segmented)
-                            Text(restHint).scaledFont(13).foregroundStyle(Theme.textSecondary)
+                            Text(restHint).font(.footnote).foregroundStyle(Theme.textSecondary)
                         }
                         .transition(.opacity)
                     }
@@ -402,7 +402,7 @@ struct PersonDetail: View {
                         HStack {
                             Text(due > 0 ? "Settle up" : "Pay back").fontWeight(.bold)
                             Spacer()
-                            Text(due > 0 ? "Owes \(Money.format(due))" : "You owe \(Money.format(-due))").scaledFont(15, weight: .semibold)
+                            Text(due > 0 ? "Owes \(Money.format(due))" : "You owe \(Money.format(-due))").font(.subheadline.weight(.semibold))
                         }
                         .foregroundStyle(.black)
                         .padding(.horizontal, 20)
@@ -457,9 +457,9 @@ struct AddPersonSheet: View {
                         }
                     } label: {
                         HStack(spacing: 6) {
-                            Image(systemName: group?.symbol ?? "person.2").scaledFont(15, weight: .semibold)
-                            Text(group?.name ?? "Group").scaledFont(17, weight: .semibold)
-                            Image(systemName: "chevron.up.chevron.down").scaledFont(11, weight: .bold)
+                            Image(systemName: group?.symbol ?? "person.2").font(.subheadline.weight(.semibold))
+                            Text(group?.name ?? "Group").font(.body.weight(.semibold))
+                            Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold))
                                 .foregroundStyle(Theme.textTertiary)
                         }
                         .foregroundStyle(Theme.textPrimary)
@@ -470,7 +470,7 @@ struct AddPersonSheet: View {
                 .padding(14)
                 .background(Theme.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
                 Text(groupHint)
-                    .scaledFont(13).foregroundStyle(Theme.textSecondary)
+                    .font(.footnote).foregroundStyle(Theme.textSecondary)
                 Spacer()
             }
             .padding(20)

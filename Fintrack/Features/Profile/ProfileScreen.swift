@@ -39,7 +39,7 @@ struct ProfileScreen: View {
                             AccountsSettings()
                         } label: {
                             Label("Manage accounts", systemImage: "plus.circle")
-                                .scaledFont(15, weight: .semibold)
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(Theme.accent)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 48)
@@ -82,9 +82,9 @@ struct ProfileScreen: View {
             Button { editingName = true } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(name.isEmpty ? "Add your name" : name)
-                        .scaledFont(22, weight: .bold)
+                        .font(.title2.weight(.bold))
                         .foregroundStyle(name.isEmpty ? Theme.textSecondary : Theme.textPrimary)
-                    Text("Tap to edit").scaledFont(12).foregroundStyle(Theme.textTertiary)
+                    Text("Tap to edit").font(.caption).foregroundStyle(Theme.textTertiary)
                 }
             }
             .buttonStyle(.plain)
@@ -99,9 +99,9 @@ struct ProfileScreen: View {
 
     private func netWorth(_ total: Paise, count: Int) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Total balance").scaledFont(15, weight: .medium).foregroundStyle(.black.opacity(0.6))
+            Text("Total balance").font(.subheadline.weight(.medium)).foregroundStyle(.black.opacity(0.6))
             AmountText(paise: total, size: 38, weight: .bold, color: .black)
-            Text("Across \(count) account\(count == 1 ? "" : "s")").scaledFont(12, weight: .semibold).foregroundStyle(.black.opacity(0.55))
+            Text("Across \(count) account\(count == 1 ? "" : "s")").font(.caption.weight(.semibold)).foregroundStyle(.black.opacity(0.55))
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -119,17 +119,17 @@ struct AccountCard: View {
     var body: some View {
         HStack(spacing: 14) {
             Image(systemName: account.kind.symbol)
-                .scaledFont(18, weight: .semibold)
+                .font(.system(size: 18, weight: .semibold))
                 .foregroundStyle(tint)
                 .frame(width: 44, height: 44)
                 .background(tint.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text(account.name).scaledFont(15, weight: .semibold).foregroundStyle(Theme.textPrimary)
-                Text(account.kind.title).scaledFont(12).foregroundStyle(Theme.textSecondary)
+                Text(account.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+                Text(account.kind.title).font(.caption).foregroundStyle(Theme.textSecondary)
             }
             Spacer()
             AmountText(paise: balance, size: 17, weight: .bold, color: balance < 0 ? Theme.red : Theme.textPrimary)
-            Image(systemName: "chevron.right").scaledFont(12, weight: .bold).foregroundStyle(Theme.textTertiary)
+            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
         }
         .padding(14)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.medium, style: .continuous))
@@ -158,7 +158,7 @@ private struct ProfilePhoto: View {
                     Image(uiImage: img).resizable().scaledToFill()
                 } else {
                     Text(initials)
-                        .scaledFont(28, weight: .bold, design: .rounded)
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
                         .foregroundStyle(.black)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Theme.brandGradient)
@@ -167,7 +167,7 @@ private struct ProfilePhoto: View {
             .frame(width: 76, height: 76)
             .clipShape(Circle())
             Image(systemName: "camera.fill")
-                .scaledFont(11, weight: .bold)
+                .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(.black)
                 .frame(width: 26, height: 26)
                 .background(Theme.coin, in: Circle())
