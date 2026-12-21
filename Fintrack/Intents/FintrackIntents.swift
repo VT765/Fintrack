@@ -245,10 +245,10 @@ struct AddPersonalExpenseIntent: AppIntent {
 /// Takes the text of a bank SMS and keeps it for review on the Add screen.
 /// Set up once in Shortcuts → Automation → Message, with the message as input.
 struct ReviewBankMessageIntent: AppIntent {
-    static let title: LocalizedStringResource = "Review Bank Message"
-    static let description = IntentDescription("Reads a bank SMS and adds it to Fintrack's review list (the bell on the Add screen). Nothing is saved until you add it.")
+    static let title: LocalizedStringResource = "Add from Bank Message"
+    static let description = IntentDescription("Reads a bank SMS or email. With auto-log on and the account known it goes straight to History; otherwise it waits under the bell on the Add screen and you get a “Review in Fintrack” notification.")
 
-    @Parameter(title: "Message", description: "The text of the bank SMS", inputOptions: String.IntentInputOptions(multiline: true))
+    @Parameter(title: "Message", description: "The text of the bank SMS or email", inputOptions: String.IntentInputOptions(multiline: true))
     var message: String
 
     static var parameterSummary: some ParameterSummary {
@@ -257,11 +257,16 @@ struct ReviewBankMessageIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard let m = BankInbox.shared.add(text: message) else {
-            return .result(dialog: "No new payment in that message.")
+        switch BankPipeline.receive(message, in: Store.container.mainContext) {
+        case .logged(let e, let account):
+            return .result(dialog: "Logged \(Money.format(e.amount)) to \(account).")
+        case .waiting(let m, _):
+            return .result(dialog: "\(Money.format(m.amount)) is waiting in Fintrack for review.")
+        case .alreadyIn:
+            return .result(dialog: "Already in Fintrack.")
+        case .ignored(let why):
+            return .result(dialog: "Not a payment: \(why.lowercased()).")
         }
-        let what = m.isCredit ? "received" : "paid"
-        return .result(dialog: "\(Money.format(m.amount)) \(what) is waiting in Fintrack for review.")
     }
 }
 
@@ -297,8 +302,8 @@ nonisolated struct FintrackShortcuts: AppShortcutsProvider {
         )
         AppShortcut(
             intent: ReviewBankMessageIntent(),
-            phrases: ["Review bank message in \(.applicationName)"],
-            shortTitle: "Review Bank Message",
+            phrases: ["Add from bank message in \(.applicationName)"],
+            shortTitle: "Add from Bank Message",
             systemImageName: "bell.badge"
         )
     }

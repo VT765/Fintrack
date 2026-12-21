@@ -17,6 +17,17 @@ nonisolated struct BankMessage: Codable, Identifiable, Hashable, Sendable {
     var bank: String?
     /// Last digits of the account or card ("1234").
     var accountDigits: String?
+    /// The bank's reference ("UPI Ref 512345678901"), used to spot repeats.
+    var reference: String?
+
+    /// What identifies this payment: its reference, else its text.
+    var key: String { reference.map { "ref:" + $0 } ?? "text:" + text }
+}
+
+/// What the reader made of a message: a payment, or why it was ignored.
+nonisolated enum BankRead: Sendable {
+    case payment(BankMessage)
+    case ignored(String)
 }
 
 /// Reads Indian bank messages: "Rs.500.00 debited from A/c XX1234 … to VPA
@@ -24,31 +35,82 @@ nonisolated struct BankMessage: Codable, Identifiable, Hashable, Sendable {
 /// "Your a/c XX1234 is credited with Rs 25,000 … from PAPA".
 nonisolated enum BankMessageParser {
     static func parse(_ raw: String, receivedAt: Date = .now) -> BankMessage? {
-        let text = raw.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+        if case .payment(let m) = read(raw, receivedAt: receivedAt) { return m }
+        return nil
+    }
+
+    /// Reads a bank SMS or email. Only money that already moved counts.
+    static func read(_ raw: String, receivedAt: Date = .now) -> BankRead {
+        let text = clean(raw)
         let lower = text.lowercased()
-        guard !text.isEmpty, !isNotAPayment(lower) else { return nil }
-        guard let amount = amount(in: text), amount > 0, amount < 1_000_000_000 else { return nil }
-        guard let isCredit = direction(lower) else { return nil }
-        return BankMessage(receivedAt: receivedAt, text: text, amount: amount, isCredit: isCredit,
-                           party: party(in: text, isCredit: isCredit), bank: bank(in: lower),
-                           accountDigits: digits(in: text))
+        guard !text.isEmpty else { return .ignored("Empty message") }
+        if let reason = notAPayment(lower) { return .ignored(reason) }
+        guard let isCredit = direction(lower) else {
+            return .ignored(isBalanceAlert(lower) ? "Balance alert" : "No debit or credit in it")
+        }
+        guard let amount = amount(in: text), amount > 0, amount < 1_000_000_000 else {
+            return .ignored("No amount in it")
+        }
+        let digits = digits(in: text)
+        let reference = reference(in: text)
+        // A real bank alert names the account or card, or carries a reference.
+        guard digits != nil || reference != nil else {
+            return .ignored("No account digits or reference, so it may not be a bank alert")
+        }
+        return .payment(BankMessage(receivedAt: receivedAt, text: text, amount: amount, isCredit: isCredit,
+                                    party: party(in: text, isCredit: isCredit), bank: bank(in: lower),
+                                    accountDigits: digits, reference: reference))
     }
 
-    /// OTPs, payment requests, reminders and offers mention amounts but aren't payments.
-    private static func isNotAPayment(_ lower: String) -> Bool {
-        let skip = ["otp", "one time password", "verification code", "has requested", "requested money",
-                    "will be debited", "is due", "due on", "due date", "minimum amount", "pre-approved",
-                    "offer", "eligible", "emi of", "reminder"]
-        return skip.contains { lower.contains($0) }
+    /// One line of plain text: HTML tags, entities and extra spaces removed (emails).
+    static func clean(_ raw: String) -> String {
+        var t = raw.replacingOccurrences(of: #"<[^>]+>"#, with: " ", options: .regularExpression)
+        for (entity, char) in [("&nbsp;", " "), ("&amp;", "&"), ("&#8377;", "₹"), ("&lt;", "<"), ("&gt;", ">")] {
+            t = t.replacingOccurrences(of: entity, with: char)
+        }
+        t = t.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+        return t.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    /// The first rupee amount: "Rs.500", "Rs 1,200.50", "INR 75", "₹ 99".
+    /// Messages that mention money but aren't a payment that happened, with why.
+    private static func notAPayment(_ lower: String) -> String? {
+        let rules: [(String, [String])] = [
+            ("OTP or verification code", ["otp", "one time password", "verification code"]),
+            ("Payment request", ["has requested", "requested money", "requesting", "collect request"]),
+            ("Failed or declined payment", ["failed", "declined", "unsuccessful", "could not be processed",
+                                            "not processed", "was not completed", "insufficient"]),
+            ("Upcoming mandate or bill reminder", ["will be debited", "will be deducted", "is due", "due on", "due date",
+                                                   "minimum amount", "reminder", "upcoming", "mandate created",
+                                                   "mandate registered", "mandate set", "scheduled for", "emi of"]),
+            ("Offer", ["offer", "pre-approved", "eligible", "cashback up to"]),
+        ]
+        return rules.first { _, words in words.contains { lower.contains($0) } }?.0
+    }
+
+    private static func isBalanceAlert(_ lower: String) -> Bool {
+        ["balance", "bal is", "avl bal", "avbl bal"].contains { lower.contains($0) }
+    }
+
+    /// The first rupee amount that isn't a balance or limit: "Rs.500", "INR 1,200.50", "₹ 99".
     static func amount(in text: String) -> Int? {
         let pattern = #"(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)"#
-        guard let m = firstMatch(pattern, in: text) else { return nil }
-        let digits = m.replacingOccurrences(of: ",", with: "")
-        guard let d = Decimal(string: digits) else { return nil }
-        return NSDecimalNumber(decimal: d * 100).rounding(accordingToBehavior: nil).intValue
+        guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+        for m in re.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+            guard let whole = Range(m.range, in: text), let r = Range(m.range(at: 1), in: text) else { continue }
+            let back = min(22, text.distance(from: text.startIndex, to: whole.lowerBound))
+            let before = text[text.index(whole.lowerBound, offsetBy: -back)..<whole.lowerBound].lowercased()
+            if ["bal", "lmt", "limit"].contains(where: { before.contains($0) }) { continue }
+            let digits = text[r].replacingOccurrences(of: ",", with: "")
+            guard let d = Decimal(string: digits) else { continue }
+            return NSDecimalNumber(decimal: d * 100).rounding(accordingToBehavior: nil).intValue
+        }
+        return nil
+    }
+
+    /// "UPI Ref No 512345678901", "Ref 4345…", "UTR: HDFCN52…", "Txn ID 98…".
+    static func reference(in text: String) -> String? {
+        let pattern = #"\b(?:ref(?:erence)?\.?\s*(?:no|number|id)?|rrn|utr|txn\s*(?:id|no)|transaction\s*(?:id|no|number))[\s.:#-]*(?:no\.?)?[\s.:#-]*(?:is\s+)?([A-Z0-9]{6,24})"#
+        return allMatches(pattern, in: text).first { $0.contains(where: \.isNumber) }?.uppercased()
     }
 
     /// Debit or credit, by whichever word comes first ("debited … credited to
@@ -56,6 +118,7 @@ nonisolated enum BankMessageParser {
     static func direction(_ message: String) -> Bool? {
         // "Credit Card" names a card, not money coming in.
         let lower = message.replacingOccurrences(of: "credit card", with: "card")
+            .replacingOccurrences(of: "credit limit", with: "limit")
         let debit = ["debited", "debit", "spent", "sent", "paid", "withdrawn", "withdrawal", "purchase", "used for", "txn of", "transferred to"]
         let credit = ["credited", "credit", "received", "deposited", "refund", "reversed", "added to"]
         func first(_ words: [String]) -> String.Index? {

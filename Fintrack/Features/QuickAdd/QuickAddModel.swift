@@ -52,6 +52,24 @@ final class QuickAddModel {
         }
     }
 
+    /// A new entry filled in from a bank message ("Edit first" on a card).
+    init(draft: BankDraft) {
+        restoreLastUsed()
+        let m = draft.message
+        kind = m.isCredit ? .credit : .debit
+        calc = Calculator(paise: m.amount)
+        date = m.receivedAt
+        if let a = draft.accountId { accountId = a }
+        if m.isCredit {
+            creditType = .income
+            creditCategoryId = draft.categoryId ?? creditCategoryId
+        } else {
+            debitCategoryId = draft.categoryId ?? debitCategoryId
+            tagIds = ActiveTags.ids
+        }
+        note = m.party ?? ""
+    }
+
     var isEditing: Bool { editing != nil }
     var amount: Paise { calc.paise ?? 0 }
 

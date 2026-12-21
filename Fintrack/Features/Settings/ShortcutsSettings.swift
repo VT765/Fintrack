@@ -1,8 +1,7 @@
 import SwiftUI
 import AppIntents
 
-/// One page for hands-free entry: Siri phrases, the Back Tap shortcut and
-/// bank messages. Fintrack's actions are already in the Shortcuts app; this
+/// One page for hands-free entry: Siri phrases and the Back Tap shortcut. Fintrack's actions are already in the Shortcuts app; this
 /// page only says where to switch them on.
 struct ShortcutsSettings: View {
     @Environment(\.openURL) private var openURL
@@ -58,33 +57,10 @@ struct ShortcutsSettings: View {
                 Text("“Open Settings” opens Fintrack's page in Settings; go back one level to reach Accessibility. Prefer the full keypad? Choose “Open Fintrack Keypad” instead. Either one also works on the Action button or in Control Center.")
             }
 
-            Section {
-                VStack(alignment: .leading, spacing: 14) {
-                    Label("Bank messages", systemImage: "bell.badge").font(.headline)
-                    Text("Turn bank SMS into cards under the bell on the Add screen, ready to add in one tap. iPhone apps can't read your messages, so a Shortcuts automation hands them over:")
-                        .font(.subheadline).foregroundStyle(Theme.textSecondary)
-                    step(1, "New automation",
-                         "Open Shortcuts → Automation → + → Message. Under “Message Contains” type “debited” (make a second one for “credited”), choose “Run Immediately”, then Next.")
-                    step(2, "Add Fintrack's action",
-                         "Pick “Review Bank Message” (Fintrack) and set Message to “Shortcut Input” → Content. Tap Done.")
-                    step(3, "Review",
-                         "New payments wait under the bell. Pick a category, then Add or Skip. Nothing is saved until you add it.")
-                }
-                .padding(.vertical, 6)
-
-                Button {
-                    guard let url = URL(string: "shortcuts://") else { return }
-                    openURL(url)
-                } label: {
-                    Label("Open Shortcuts", systemImage: "square.on.square")
-                }
-            } footer: {
-                Text("No automation? Copy a bank SMS, open the bell and tap paste. OTPs, payment requests and reminders are ignored.")
-            }
         }
         .scrollContentBackground(.hidden)
         .background(Theme.background)
-        .navigationTitle("Siri, Back Tap & Bank")
+        .navigationTitle("Siri & Back Tap")
     }
 
     private func phrase(_ text: String) -> some View {

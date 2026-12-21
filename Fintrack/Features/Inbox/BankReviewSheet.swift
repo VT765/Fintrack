@@ -35,8 +35,8 @@ struct InboxBell: View {
     }
 }
 
-/// Bank messages as cards: check the amount, pick a category and account,
-/// then Add (saved for me, or as income) or Skip.
+/// Bank messages as cards: check the amount, category and account, then
+/// Add, Edit first, or Dismiss. Every action can be undone from the toast.
 struct BankReviewSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -45,9 +45,11 @@ struct BankReviewSheet: View {
     @Query(sort: \Category.sortOrder) private var categories: [Category]
 
     private var inbox = BankInbox.shared
+    @State private var suggestions: [UUID: BankSuggestion] = [:]
     @State private var categoryFor: [UUID: UUID] = [:]
     @State private var accountFor: [UUID: UUID] = [:]
-    @State private var pasteFailed = false
+    @State private var editing: BankDraft?
+    @State private var pasteResult: String?
 
     var body: some View {
         NavigationStack {
@@ -77,23 +79,36 @@ struct BankReviewSheet: View {
                     .tint(Theme.elevated)
                     .accessibilityLabel("Paste a bank message")
                 }
+                if inbox.items.count > 1 {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("Add all", action: addAll)
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }.fontWeight(.bold)
                 }
             }
-            .alert("No payment found", isPresented: $pasteFailed) {
+            .alert("Nothing added", isPresented: Binding(get: { pasteResult != nil }, set: { if !$0 { pasteResult = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Copy the whole bank SMS (with the amount and “debited” or “credited”), then paste again.")
+                Text(pasteResult ?? "")
             }
         }
+        .overlay(alignment: .bottom) { ToastView().padding(.bottom, 24) }
+        .sheet(item: $editing) { d in
+            QuickAddScreen(draft: d) { entry in finishEdit(d.message, entry: entry) }
+                .presentationBackground(Theme.background)
+        }
+        .onAppear { refresh() }
+        .onChange(of: inbox.items) { refresh() }
     }
 
     // MARK: Card
 
     private func card(_ m: BankMessage) -> some View {
-        let category = categories.first { $0.id == (categoryFor[m.id] ?? guessCategory(m)) }
-        let account = accounts.first { $0.id == (accountFor[m.id] ?? guessAccount(m)) }
+        let category = categories.first { $0.id == categoryId(m) }
+        let account = accounts.first { $0.id == accountId(m) }
+        let duplicate = suggestions[m.id]?.possibleDuplicate == true
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
@@ -110,6 +125,12 @@ struct BankReviewSheet: View {
                     .font(Theme.Font.amount(34, weight: .bold))
                     .foregroundStyle(m.isCredit ? Theme.green : Theme.textPrimary)
                 Text(partyLine(m)).font(.subheadline.weight(.semibold))
+            }
+
+            if duplicate {
+                Label("Possible duplicate: an entry with this amount is already saved that day", systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.red)
             }
 
             HStack(spacing: 8) {
@@ -152,43 +173,43 @@ struct BankReviewSheet: View {
                 .font(.caption).foregroundStyle(Theme.textTertiary)
                 .lineLimit(3)
 
-            HStack(spacing: 10) {
-                Button {
-                    Haptics.select()
-                    withAnimation { inbox.remove(m.id) }
-                } label: {
-                    Text("Skip").font(.subheadline.weight(.bold))
-                        .frame(maxWidth: .infinity).frame(height: 44)
-                        .background(Theme.elevated, in: Capsule())
-                        .foregroundStyle(Theme.textPrimary)
+            HStack(spacing: 8) {
+                cardButton("Dismiss", filled: false) { dismissMessage(m) }
+                    .accessibilityLabel("Dismiss this message")
+                cardButton("Edit", filled: false) {
+                    editing = BankDraft(message: m, accountId: accountId(m), categoryId: categoryId(m))
                 }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel("Skip this message")
-
-                Button { add(m, category: category, account: account) } label: {
-                    Text(m.isCredit ? "Add income" : "Add expense").font(.subheadline.weight(.bold))
-                        .frame(maxWidth: .infinity).frame(height: 44)
-                        .background(Color.white, in: Capsule())
-                        .foregroundStyle(.black)
-                }
-                .buttonStyle(PressableStyle())
-                .disabled(account == nil)
+                .accessibilityLabel("Edit before adding")
+                cardButton("Add", filled: true) { add(m) }
+                    .disabled(account == nil)
+                    .accessibilityLabel(m.isCredit ? "Add income" : "Add expense")
             }
         }
         .padding(16)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Theme.separator))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .strokeBorder(duplicate ? Theme.red.opacity(0.5) : Theme.separator))
+    }
+
+    private func cardButton(_ title: String, filled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.subheadline.weight(.bold))
+                .frame(maxWidth: .infinity).frame(height: 44)
+                .background(filled ? Color.white : Theme.elevated, in: Capsule())
+                .foregroundStyle(filled ? Color.black : Theme.textPrimary)
+        }
+        .buttonStyle(PressableStyle())
     }
 
     private var empty: some View {
         VStack(spacing: 14) {
             Image(systemName: "bell").font(.system(size: 34, weight: .light)).foregroundStyle(Theme.textSecondary)
             Text("Nothing to review").font(.headline)
-            Text("Bank messages show up here as cards, ready to add in one tap. Set it up once with a Shortcuts automation, or copy a bank SMS and tap paste.")
+            Text("Bank SMS and emails show up here as cards, ready to add in one tap. Set it up once with a Shortcuts automation, or copy a bank message and tap paste.")
                 .font(.subheadline).foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
-            NavigationLink { ShortcutsSettings() } label: {
-                Label("Set up bank messages", systemImage: "bolt.badge.automatic")
+            NavigationLink { BankSettings() } label: {
+                Label("Set up bank SMS & email", systemImage: "bolt.badge.automatic")
                     .font(.subheadline.weight(.bold))
                     .padding(.horizontal, 16).frame(height: 40)
                     .background(Theme.elevated, in: Capsule())
@@ -200,6 +221,24 @@ struct BankReviewSheet: View {
     }
 
     // MARK: Guesses
+
+    private func refresh() {
+        for m in inbox.items where suggestions[m.id] == nil {
+            suggestions[m.id] = BankPipeline.suggest(for: m, in: context)
+        }
+    }
+
+    private var noAccountId: UUID? { accounts.first { $0.kind == .unassigned && $0.archivedAt == nil }?.id }
+
+    /// The user's pick, else the match; a message whose account isn't known
+    /// goes to "No account", to sort later.
+    private func accountId(_ m: BankMessage) -> UUID? {
+        accountFor[m.id] ?? suggestions[m.id]?.accountId ?? noAccountId
+    }
+
+    private func categoryId(_ m: BankMessage) -> UUID? {
+        categoryFor[m.id] ?? suggestions[m.id]?.categoryId
+    }
 
     private func sourceLine(_ m: BankMessage) -> String {
         let line = [m.bank, m.accountDigits.map { "··\($0)" }].compactMap { $0 }.joined(separator: " ")
@@ -216,71 +255,81 @@ struct BankReviewSheet: View {
         return categories.filter { $0.side == side && $0.parentId == nil && $0.archivedAt == nil }
     }
 
-    /// From the payee's name ("Swiggy" → Food & Dining), else the last one used.
-    private func guessCategory(_ m: BankMessage) -> UUID? {
-        let names = categories.filter { $0.archivedAt == nil }
-            .map { ImportName(id: $0.id, name: $0.name, side: $0.side, parentId: $0.parentId) }
-        if let id = ImportMapper.category(named: "", description: m.party ?? m.text,
-                                          kind: m.isCredit ? .credit : .debit, categories: names) {
-            return id
-        }
-        let key = m.isCredit ? "lastCreditCategoryId" : "lastDebitCategoryId"
-        let last = UserDefaults.standard.string(forKey: key).flatMap(UUID.init(uuidString:))
-        return roots(m).first { $0.id == last }?.id ?? roots(m).first { $0.name.hasPrefix("Other") }?.id ?? roots(m).first?.id
-    }
-
-    /// The account whose bank the message names. A bank you have no account
-    /// for goes to "No account", to sort later; otherwise the last one used.
-    private func guessAccount(_ m: BankMessage) -> UUID? {
-        let live = accounts.filter { $0.archivedAt == nil }
-        if let bank = m.bank?.lowercased() {
-            if let a = live.first(where: { $0.bankCode?.lowercased() == bank || $0.name.lowercased().contains(bank) }) {
-                return a.id
-            }
-            if let none = live.first(where: { $0.kind == .unassigned }) { return none.id }
-        }
-        let last = UserDefaults.standard.string(forKey: "lastAccountId").flatMap(UUID.init(uuidString:))
-        return live.first { $0.id == last }?.id ?? live.first { $0.kind != .unassigned }?.id
-    }
-
     // MARK: Actions
 
     private func paste(_ text: String) {
-        if inbox.add(text: text) == nil {
-            pasteFailed = true
-        } else {
+        switch BankPipeline.receive(text, in: context) {
+        case .logged(let e, let account):
             Haptics.success()
+            toasts.show("Logged \(Money.format(e.amount)) to \(account)")
+        case .waiting:
+            Haptics.success()
+        case .alreadyIn:
+            pasteResult = "That message is already in Fintrack."
+        case .ignored(let why):
+            pasteResult = "\(why). Copy the whole bank SMS or email, with the amount and “debited” or “credited”."
         }
     }
 
-    private func add(_ m: BankMessage, category: Category?, account: Account?) {
-        guard let account else { return }
-        let entry = Entry(kind: m.isCredit ? .credit : .debit, amount: m.amount, date: m.receivedAt, accountId: account.id)
-        entry.categoryId = category?.id
-        entry.note = m.party ?? ""
-        var shares: [LedgerShare] = []
-        if m.isCredit {
-            entry.creditType = .income
-        } else {
-            shares = [LedgerShare(personId: nil, amount: m.amount, mode: .mine)]
-            entry.tagIds = ActiveTags.ids
-        }
-        var check = entry.ledger
-        check.shares = shares
-        guard Validation.validate(check) == nil else {
+    private func add(_ m: BankMessage) {
+        let learned = BankInbox.digitsToAccount
+        guard let accountId = accountId(m),
+              let entry = BankPipeline.save(m, accountId: accountId, categoryId: categoryId(m), in: context) else {
             toasts.show("That couldn't be saved", symbol: "exclamationmark.triangle.fill")
             return
         }
-        context.insert(entry)
-        for s in shares {
-            let share = Share(personId: s.personId, amount: s.amount, mode: s.mode)
-            context.insert(share)
-            share.entry = entry
-        }
-        category?.usageCount += 1
-        try? context.save()
         Haptics.success()
         withAnimation { inbox.remove(m.id) }
-        toasts.show("Added \(Money.format(m.amount))", symbol: "checkmark.circle.fill")
+        toasts.show("Added \(Money.format(m.amount))", actionTitle: "Undo") { undoAdd([(m, entry)], learned: learned) }
+    }
+
+    private func finishEdit(_ m: BankMessage, entry: Entry) {
+        let learned = BankInbox.digitsToAccount
+        BankPipeline.confirmed(m, accountId: entry.accountId)
+        withAnimation { inbox.remove(m.id) }
+        toasts.show("Added \(Money.format(entry.amount))", actionTitle: "Undo") { undoAdd([(m, entry)], learned: learned) }
+    }
+
+    /// Adds every card as it is, leaving possible duplicates for a closer look.
+    private func addAll() {
+        let learned = BankInbox.digitsToAccount
+        var added: [(BankMessage, Entry)] = []
+        var left = 0
+        for m in inbox.items {
+            guard suggestions[m.id]?.possibleDuplicate != true, let accountId = accountId(m),
+                  let entry = BankPipeline.save(m, accountId: accountId, categoryId: categoryId(m), in: context) else {
+                left += 1
+                continue
+            }
+            added.append((m, entry))
+        }
+        guard !added.isEmpty else {
+            toasts.show("Only possible duplicates left: check them one by one", symbol: "exclamationmark.triangle.fill")
+            return
+        }
+        Haptics.success()
+        withAnimation { for (m, _) in added { inbox.remove(m.id) } }
+        let more = left > 0 ? " · \(left) left to check" : ""
+        toasts.show("Added \(added.count)\(more)", actionTitle: "Undo") { undoAdd(added, learned: learned) }
+    }
+
+    /// Deletes the entries, brings the cards back and forgets the cards learned.
+    private func undoAdd(_ pairs: [(BankMessage, Entry)], learned: [String: String]) {
+        BankInbox.digitsToAccount = learned
+        for (m, entry) in pairs {
+            context.delete(entry)
+            inbox.restore(m)
+        }
+        try? context.save()
+        Haptics.warning()
+    }
+
+    private func dismissMessage(_ m: BankMessage) {
+        Haptics.select()
+        withAnimation { inbox.remove(m.id) }
+        inbox.record(m.text, "Dismissed", skip: true)
+        toasts.show("Dismissed", symbol: "xmark.circle.fill", actionTitle: "Undo") {
+            inbox.restore(m)
+        }
     }
 }

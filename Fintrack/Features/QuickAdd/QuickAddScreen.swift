@@ -1,9 +1,20 @@
 import SwiftUI
 import SwiftData
 
+/// A bank message opened with "Edit first": the Add screen, filled in.
+struct BankDraft: Identifiable {
+    var message: BankMessage
+    var accountId: UUID?
+    var categoryId: UUID?
+    var id: UUID { message.id }
+}
+
 struct QuickAddScreen: View {
     var editing: Entry? = nil
+    var draft: BankDraft? = nil
     var onSaved: () -> Void
+    /// For a bank draft: called with the saved entry instead of the usual toast.
+    var onDraftSaved: ((Entry) -> Void)? = nil
 
     @Environment(\.modelContext) private var context
     @Environment(ToastCenter.self) private var toasts
@@ -19,7 +30,7 @@ struct QuickAddScreen: View {
     @State private var model: QuickAddModel
     @State private var peopleSheet: PeoplePickerSheet.Mode?
     @State private var showTags = false
-    @State private var showInbox = false
+    private var router = AppRouter.shared
     private var inbox = BankInbox.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var showRepaymentPicker = false
@@ -38,6 +49,16 @@ struct QuickAddScreen: View {
         self.onSaved = onSaved
         _model = State(initialValue: QuickAddModel(editing: editing))
     }
+
+    init(draft: BankDraft, onSaved: @escaping (Entry) -> Void) {
+        self.draft = draft
+        self.onSaved = {}
+        self.onDraftSaved = onSaved
+        _model = State(initialValue: QuickAddModel(draft: draft))
+    }
+
+    /// The Add tab itself (not an edit or a bank draft in a sheet).
+    private var isMainScreen: Bool { !model.isEditing && draft == nil }
 
     private var lookup: Lookup {
         Lookup(accounts: accounts, categories: allCategories, people: people, groups: groups, tags: tags)
@@ -131,7 +152,8 @@ struct QuickAddScreen: View {
             .presentationDetents([.height(320)])
             .presentationBackground(Theme.surface)
         }
-        .sheet(isPresented: $showInbox) {
+        .sheet(isPresented: Binding(get: { isMainScreen && router.showBankInbox },
+                                    set: { router.showBankInbox = $0 })) {
             BankReviewSheet()
                 .presentationBackground(Theme.background)
         }
@@ -153,13 +175,13 @@ struct QuickAddScreen: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            if model.isEditing {
+            if !isMainScreen {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .bold))
                         .frame(width: 38, height: 38).background(Theme.elevated, in: Circle())
                 }
                 .buttonStyle(PressableStyle())
-                Text("Edit entry").font(.headline)
+                Text(draft == nil ? "Edit entry" : "Bank entry").font(.headline)
             } else {
                 HStack(spacing: 8) {
                     Circle().fill(Theme.brandGradient).frame(width: 8, height: 8)
@@ -179,8 +201,8 @@ struct QuickAddScreen: View {
                 }
                 .buttonStyle(PressableStyle())
             }
-            if !model.isEditing {
-                InboxBell(count: inbox.items.count) { showInbox = true }
+            if isMainScreen {
+                InboxBell(count: inbox.items.count) { router.showBankInbox = true }
             }
         }
     }
@@ -440,6 +462,12 @@ struct QuickAddScreen: View {
         let text = Money.format(model.amount)
         guard let saved = model.save(in: context, categories: lookup.categories) else { return }
         Haptics.success()
+
+        if draft != nil {
+            onDraftSaved?(saved)
+            dismiss()
+            return
+        }
 
         if model.isEditing {
             toasts.show("Updated")

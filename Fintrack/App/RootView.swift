@@ -29,10 +29,18 @@ enum AppTab: Hashable, CaseIterable {
 final class AppRouter {
     static let shared = AppRouter()
     var tab: AppTab = .add
+    /// The bell list on the Add screen is open.
+    var showBankInbox = false
 
     /// Back Tap / "Open keypad" shortcut: jump straight to the Add keypad.
     func openKeypad() {
         tab = .add
+    }
+
+    /// "Review in Fintrack" notification: the Add screen with its bell list open.
+    func openBankInbox() {
+        tab = .add
+        showBankInbox = true
     }
 }
 
