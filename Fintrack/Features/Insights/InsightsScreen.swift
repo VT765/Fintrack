@@ -1,0 +1,245 @@
+import SwiftUI
+import SwiftData
+import Charts
+
+struct InsightsScreen: View {
+    @Query(filter: #Predicate<Entry> { $0.deletedAt == nil }) private var entries: [Entry]
+    @Query private var categories: [Category]
+
+    @State private var period: Period = .month
+    @State private var customRange: ClosedRange<Date> = Calendar.current.date(byAdding: .month, value: -3, to: .now)!...Date.now
+    @State private var showCustom = false
+    @State private var selectedSlice: Double?
+    @State private var appeared = false
+
+    private struct Slice: Identifiable {
+        let id: UUID
+        let name: String
+        let icon: String
+        let color: Color
+        let amount: Paise
+    }
+
+    var body: some View {
+        let all = entries.ledger
+        let ranged = Ledger.inRange(all, period.interval(custom: customRange))
+        let slices = makeSlices(ranged)
+        let total = slices.reduce(0) { $0 + $1.amount }
+
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach([Period.week, .month, .quarter, .year, .custom]) { p in
+                                PillChip(title: p.title, selected: period == p) {
+                                    period = p
+                                    if p == .custom { showCustom = true }
+                                }
+                            }
+                        }
+                    }
+
+                    donutCard(slices: slices, total: total)
+                    trendCard(all)
+                    splitCard(ranged)
+                    incomeCard(ranged)
+                }
+                .padding(16)
+            }
+            .background(Theme.background)
+            .navigationTitle("Insights")
+            .animation(Theme.Motion.spring, value: period)
+            .sheet(isPresented: $showCustom) {
+                CustomRangeSheet(range: $customRange)
+                    .presentationDetents([.medium])
+                    .presentationBackground(Theme.surface)
+            }
+            .onAppear { withAnimation(.easeOut(duration: 0.8)) { appeared = true } }
+        }
+    }
+
+    private func makeSlices(_ ranged: [LedgerEntry]) -> [Slice] {
+        let byId = Dictionary(categories.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        func root(_ id: UUID?) -> Category? {
+            guard let id, let c = byId[id] else { return nil }
+            return c.parentId.flatMap { byId[$0] } ?? c
+        }
+        let other = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+        let totals = Ledger.spending(ranged) { root($0.categoryId)?.id ?? other }
+        return totals.map { id, amount in
+            let c = byId[id]
+            return Slice(id: id, name: c?.name ?? "Uncategorised", icon: c?.icon ?? "✨",
+                         color: Theme.category(c?.colorHex ?? 0x8E8E93), amount: amount)
+        }
+        .sorted { $0.amount > $1.amount }
+    }
+
+    // MARK: Donut
+
+    private func donutCard(slices: [Slice], total: Paise) -> some View {
+        Card {
+            VStack(alignment: .leading, spacing: 16) {
+                SectionHeader(title: "Where my money went")
+                if slices.isEmpty {
+                    EmptyState(symbol: "chart.pie", title: "No spending yet", message: "Save a few entries to see your categories.")
+                } else {
+                    let highlighted = highlightedSlice(slices)
+                    ZStack {
+                        Chart(slices) { s in
+                            SectorMark(angle: .value("Amount", appeared ? Double(s.amount) : 0.0001),
+                                       innerRadius: .ratio(0.64), angularInset: 2)
+                                .cornerRadius(5)
+                                .foregroundStyle(s.color)
+                                .opacity(highlighted == nil || highlighted?.id == s.id ? 1 : 0.35)
+                        }
+                        .chartAngleSelection(value: $selectedSlice)
+                        .frame(height: 220)
+
+                        VStack(spacing: 4) {
+                            Text(highlighted.map { "\($0.icon) \($0.name)" } ?? "My spending")
+                                .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                                .lineLimit(1)
+                            AmountText(paise: highlighted?.amount ?? total, size: 24, weight: .bold)
+                        }
+                        .frame(width: 130)
+                    }
+                    VStack(spacing: 10) {
+                        ForEach(slices.prefix(6)) { s in
+                            HStack(spacing: 10) {
+                                CategoryBadge(icon: s.icon, color: 0, size: 30)
+                                    .background(s.color.opacity(0.2), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                Text(s.name).font(.subheadline)
+                                Spacer()
+                                Text(total > 0 ? "\(Int((Double(s.amount) / Double(total) * 100).rounded()))%" : "")
+                                    .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                                AmountText(paise: s.amount, size: 15, weight: .semibold)
+                                    .frame(minWidth: 80, alignment: .trailing)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func highlightedSlice(_ slices: [Slice]) -> Slice? {
+        guard let selectedSlice else { return nil }
+        var running = 0.0
+        for s in slices {
+            running += Double(s.amount)
+            if selectedSlice <= running { return s }
+        }
+        return nil
+    }
+
+    // MARK: Trend
+
+    private struct MonthPoint: Identifiable {
+        let id: Date
+        let label: String
+        let spending: Paise
+        let income: Paise
+    }
+
+    private func trendCard(_ all: [LedgerEntry]) -> some View {
+        let cal = Calendar.current
+        let points: [MonthPoint] = (0..<6).reversed().compactMap { back in
+            guard let ref = cal.date(byAdding: .month, value: -back, to: .now),
+                  let m = cal.dateInterval(of: .month, for: ref) else { return nil }
+            let r = Ledger.inRange(all, m)
+            return MonthPoint(id: m.start, label: m.start.formatted(.dateTime.month(.abbreviated)),
+                              spending: Ledger.mySpending(r), income: Ledger.income(r))
+        }
+        let avg = points.isEmpty ? 0 : points.reduce(0) { $0 + $1.spending } / points.count
+        return Card {
+            VStack(alignment: .leading, spacing: 14) {
+                SectionHeader(title: "Monthly trend", trailing: "avg \(Money.compact(avg))")
+                Chart {
+                    ForEach(points) { p in
+                        BarMark(x: .value("Month", p.label), y: .value("Spent", appeared ? Double(p.spending) / 100 : 0))
+                            .foregroundStyle(Theme.brandGradient)
+                            .cornerRadius(6)
+                    }
+                    if avg > 0 {
+                        RuleMark(y: .value("Average", Double(avg) / 100))
+                            .foregroundStyle(Theme.coin.opacity(0.6))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks(position: .leading) { v in
+                        AxisGridLine().foregroundStyle(Theme.separator)
+                        AxisValueLabel { if let d = v.as(Double.self) { Text(Money.compact(Paise(d * 100))) } }
+                    }
+                }
+                .frame(height: 180)
+            }
+        }
+    }
+
+    // MARK: Personal vs non-personal
+
+    private func splitCard(_ ranged: [LedgerEntry]) -> some View {
+        let mine = Ledger.mySpending(ranged)
+        let non = Ledger.nonPersonal(ranged)
+        let total = max(mine + non, 1)
+        return Card {
+            VStack(alignment: .leading, spacing: 14) {
+                SectionHeader(title: "Personal vs non-personal")
+                GeometryReader { geo in
+                    HStack(spacing: 4) {
+                        Capsule().fill(Theme.accent)
+                            .frame(width: max(8, (geo.size.width - 4) * CGFloat(mine) / CGFloat(total) * (appeared ? 1 : 0)))
+                        Capsule().fill(Theme.lilac)
+                    }
+                }
+                .frame(height: 14)
+                HStack {
+                    legend("Personal", mine, Theme.accent)
+                    Spacer()
+                    legend("For others & company", non, Theme.lilac)
+                }
+            }
+        }
+    }
+
+    // MARK: Income vs expense
+
+    private func incomeCard(_ ranged: [LedgerEntry]) -> some View {
+        let income = Ledger.income(ranged)
+        let out = Ledger.totalOut(ranged)
+        let net = income - out
+        return Card {
+            VStack(alignment: .leading, spacing: 14) {
+                SectionHeader(title: "Income vs expense")
+                Chart {
+                    BarMark(x: .value("Amount", appeared ? Double(income) / 100 : 0), y: .value("Type", "Income"))
+                        .foregroundStyle(Theme.green).cornerRadius(6)
+                    BarMark(x: .value("Amount", appeared ? Double(out) / 100 : 0), y: .value("Type", "Expense"))
+                        .foregroundStyle(Theme.red.opacity(0.85)).cornerRadius(6)
+                }
+                .chartXAxis(.hidden)
+                .frame(height: 90)
+                HStack {
+                    legend("Income", income, Theme.green)
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(net >= 0 ? "Saved" : "Overspent").font(.caption).foregroundStyle(Theme.textSecondary)
+                        AmountText(paise: abs(net), size: 17, weight: .bold, color: net >= 0 ? Theme.green : Theme.red)
+                    }
+                }
+            }
+        }
+    }
+
+    private func legend(_ title: String, _ value: Paise, _ tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                Circle().fill(tint).frame(width: 7, height: 7)
+                Text(title).font(.caption).foregroundStyle(Theme.textSecondary)
+            }
+            AmountText(paise: value, size: 17, weight: .bold)
+        }
+    }
+}
