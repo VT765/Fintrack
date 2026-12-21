@@ -14,6 +14,10 @@ struct TagPickerSheet: View {
     @State private var search = ""
     @State private var newGroupId: UUID?
     @State private var active = ActiveTags.ids
+    /// The group the small + was tapped in, while its name alert is open.
+    @State private var addingTo: TagGroup?
+    @State private var showAddTag = false
+    @State private var draftName = ""
 
     private var liveGroups: [TagGroup] { groups.filter { $0.archivedAt == nil } }
 
@@ -47,11 +51,8 @@ struct TagPickerSheet: View {
                         let list = liveTags.filter { $0.groupId == g.id }
                         if !list.isEmpty || search.isEmpty {
                             group(g.name, symbol: g.symbol) {
-                                if list.isEmpty {
-                                    Text("No tags yet. Type a name above to add one.")
-                                        .font(.subheadline).foregroundStyle(Theme.textTertiary)
-                                }
                                 ForEach(list) { chip($0) }
+                                addChip(g)
                             }
                         }
                     }
@@ -65,7 +66,7 @@ struct TagPickerSheet: View {
                         Text("No match").font(.subheadline).foregroundStyle(Theme.textTertiary)
                     }
 
-                    Text("Tap a tag to add it. Hold a tag to pin it: a pinned tag shows a pin and is added to every new entry until you unpin it — handy during a trip.")
+                    Text("Tap a tag to add it, or + to make a new one. Hold a tag to pin it: a pinned tag shows a pin and is added to every new entry until you unpin it — handy during a trip.")
                         .font(.footnote).foregroundStyle(Theme.textSecondary)
                 }
                 .padding(20)
@@ -85,6 +86,14 @@ struct TagPickerSheet: View {
                 }
             }
             .onSubmit(of: .search) { if canCreate { create() } }
+            .alert("New tag in \(addingTo?.name ?? "")", isPresented: $showAddTag) {
+                TextField("Name, e.g. Goa", text: $draftName)
+                    .textInputAutocapitalization(.words)
+                Button("Cancel", role: .cancel) { draftName = "" }
+                Button("Add") { addTag() }
+            } message: {
+                Text("It's added to this entry too.")
+            }
         }
         .onAppear { newGroupId = newGroupId ?? liveGroups.first?.id }
     }
@@ -149,6 +158,43 @@ struct TagPickerSheet: View {
         ActiveTags.toggle(t.id)
         active = ActiveTags.ids
         if !wasPinned, !selected.contains(t.id) { selected.append(t.id) }
+    }
+
+    /// The small + at the end of a group's tags.
+    private func addChip(_ g: TagGroup) -> some View {
+        Button {
+            Haptics.select()
+            draftName = ""
+            addingTo = g
+            showAddTag = true
+        } label: {
+            Image(systemName: "plus")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(Theme.textPrimary)
+                .frame(width: 34, height: 34)
+                .background(Theme.elevated, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.separator))
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel("New tag in \(g.name)")
+    }
+
+    /// Creates the tag typed in the + alert (or picks it if it already
+    /// exists) and adds it to the entry.
+    private func addTag() {
+        let name = draftName.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        draftName = ""
+        guard !name.isEmpty, let g = addingTo else { return }
+        if let existing = tags.first(where: { $0.archivedAt == nil && $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+            if !selected.contains(existing.id) { selected.append(existing.id) }
+            Haptics.select()
+            return
+        }
+        let t = Tag(name: name, groupId: g.id)
+        context.insert(t)
+        try? context.save()
+        Haptics.success()
+        withAnimation(Theme.Motion.snappy) { selected.append(t.id) }
     }
 
     private func create() {
