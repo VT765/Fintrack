@@ -85,7 +85,7 @@ struct DuesScreen: View {
             }
             .sheet(isPresented: $showAdd) {
                 AddPersonSheet()
-                    .presentationDetents([.height(240)])
+                    .presentationDetents([.height(320)])
                     .presentationBackground(Theme.surface)
             }
         }
@@ -432,13 +432,44 @@ struct AddPersonSheet: View {
     private var liveGroups: [PeopleGroup] { groups.filter { $0.archivedAt == nil } }
     private var group: PeopleGroup? { liveGroups.first { $0.id == groupId } }
 
+    private var groupHint: String {
+        guard let group else { return "" }
+        if group.isCompany { return "A company you claim expenses from. What you pay for it waits in Dues until it reimburses you." }
+        return group.paysBackByDefault
+            ? "Paying for them counts as “pays me back”, so Dues tracks it."
+            : "Paying for them counts as a treat: spent on others, nothing to get back."
+    }
+
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 16) {
                 TextField("Name", text: $name)
                     .padding(14)
                     .background(Theme.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
-                Text("Paying for them counts as “pays me back” by default, so Dues tracks it. Change their group in Settings → People & groups.")
+                HStack {
+                    Text("Group").foregroundStyle(Theme.textSecondary)
+                    Spacer()
+                    Menu {
+                        ForEach(liveGroups) { g in
+                            Button { groupId = g.id } label: {
+                                Label(g.name, systemImage: g.id == groupId ? "checkmark" : g.symbol)
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: group?.symbol ?? "person.2").font(.subheadline.weight(.semibold))
+                            Text(group?.name ?? "Group").font(.body.weight(.semibold))
+                            Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold))
+                                .foregroundStyle(Theme.textTertiary)
+                        }
+                        .foregroundStyle(Theme.textPrimary)
+                    }
+                    .accessibilityLabel("Group")
+                    .accessibilityValue(group?.name ?? "None")
+                }
+                .padding(14)
+                .background(Theme.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
+                Text(groupHint)
                     .font(.footnote).foregroundStyle(Theme.textSecondary)
                 Spacer()
             }
@@ -460,7 +491,7 @@ struct AddPersonSheet: View {
                 }
             }
         }
-        // No group tabs here: new people go to the first pays-back group (Friends).
+        // Defaults to the first pays-back group that isn't companies (Friends).
         .onAppear { groupId = groupId ?? liveGroups.first { !$0.isCompany && $0.paysBackByDefault }?.id ?? liveGroups.first?.id }
     }
 }
