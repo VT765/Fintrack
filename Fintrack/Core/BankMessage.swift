@@ -121,10 +121,12 @@ nonisolated enum BankMessageParser {
             .replacingOccurrences(of: "credit limit", with: "limit")
         let debit = ["debited", "debit", "spent", "sent", "paid", "withdrawn", "withdrawal", "purchase", "used for", "txn of", "transferred to"]
         let credit = ["credited", "credit", "received", "deposited", "refund", "reversed", "added to"]
-        func first(_ words: [String]) -> String.Index? {
-            words.compactMap { w in lower.range(of: w).map(\.lowerBound) }.min()
+        func first(_ words: [String], short: String) -> String.Index? {
+            // Short forms some banks use: "Rs.170 Dr. from A/C … Cr. to …" (BOB).
+            let abbreviation = lower.range(of: #"\b"# + short + #"\b\.?"#, options: .regularExpression)?.lowerBound
+            return (words.compactMap { w in lower.range(of: w).map(\.lowerBound) } + [abbreviation].compactMap { $0 }).min()
         }
-        switch (first(debit), first(credit)) {
+        switch (first(debit, short: "dr"), first(credit, short: "cr")) {
         case let (d?, c?): return c < d
         case (_?, nil): return false
         case (nil, _?): return true
@@ -138,6 +140,10 @@ nonisolated enum BankMessageParser {
             return tidy(vpa)
         }
         let words = isCredit ? "from|by" : "to|at|towards|for"
+        // A bare UPI ID: "Cr. to meetnepali922@okicici", "from rahul.s@ybl".
+        if let handle = firstMatch(#"\b(?:"# + words + #")\s+([a-z0-9._-]+)@[a-z]+"#, in: text) {
+            return tidy(handle)
+        }
         let stop = #"(?=\s+on\b|\s+ref\b|\s+upi\b|\s+avl\b|\s+avbl\b|\s+not you|\s+info\b|\s+via\b|\s+using\b|\s+txn\b|\s*\(|\s*[.,;:]\s|\s*-\s|$)"#
         // "by NEFT from VISHAL", "used for Rs 799 at NETFLIX": skip words that
         // aren't a name and take the first one that is.

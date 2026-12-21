@@ -37,11 +37,11 @@ struct BankSettings: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Label("Bank SMS", systemImage: "message").font(.headline)
                     step(1, "New automation",
-                         "Open Shortcuts → Automation → + → Message. Under “Message Contains” type “debited”, choose “Run Immediately”, then Next.")
+                         "Open Shortcuts → Automation → + → Message. Under “Message Contains” type “Rs.”, choose “Run Immediately”, then Next. Banks word payments differently (“Sent”, “debited”, “Dr.”), but almost all write “Rs.”.")
                     step(2, "Add Fintrack's action",
                          "Pick “Add from Bank Message” (Fintrack) and set Message to “Shortcut Input” → Content. Tap Done.")
-                    step(3, "Once more for money in",
-                         "Make a second automation the same way with “credited”.")
+                    step(3, "Once more for INR",
+                         "Make a second automation the same way with “INR”, for banks that write amounts as “INR 500”. Fintrack ignores messages that aren't payments (OTPs, offers, reminders), so a wide trigger is fine.")
                 }
                 .padding(.vertical, 6)
             }

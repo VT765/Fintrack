@@ -267,7 +267,7 @@ struct BankReviewSheet: View {
         case .alreadyIn:
             pasteResult = "That message is already in Fintrack."
         case .ignored(let why):
-            pasteResult = "\(why). Copy the whole bank SMS or email, with the amount and “debited” or “credited”."
+            pasteResult = "\(why). Copy the whole bank SMS or email, with the amount and words like “sent”, “debited”, “Dr.” or “credited”."
         }
     }
 
