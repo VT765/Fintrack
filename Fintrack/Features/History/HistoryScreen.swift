@@ -1,14 +1,41 @@
 import SwiftUI
 import SwiftData
 
+/// Whose money an entry was, for filtering.
+enum PaidForFilter: String, CaseIterable, Hashable {
+    case mine, forOthers, paysBack, treat
+
+    var title: String {
+        switch self {
+        case .mine: "Only me"
+        case .forOthers: "Paid for others"
+        case .paysBack: "Pays me back"
+        case .treat: "My treats"
+        }
+    }
+
+    func matches(_ e: LedgerEntry) -> Bool {
+        guard e.kind == .debit else { return false }
+        switch self {
+        case .mine: return e.mySpending == e.amount
+        case .forOthers: return e.mySpending < e.amount
+        case .paysBack: return e.toGetBack > 0
+        case .treat: return e.onOthers > 0
+        }
+    }
+}
+
 struct HistoryFilter: Equatable {
     var kinds: Set<EntryKind> = []
-    var fors: Set<ForWhom> = []
+    var paidFor: Set<PaidForFilter> = []
     var accountId: UUID?
     var categoryId: UUID?
     var personId: UUID?
+    var tagId: UUID?
 
-    var isActive: Bool { !kinds.isEmpty || !fors.isEmpty || accountId != nil || categoryId != nil || personId != nil }
+    var isActive: Bool {
+        !kinds.isEmpty || !paidFor.isEmpty || accountId != nil || categoryId != nil || personId != nil || tagId != nil
+    }
 }
 
 struct HistoryScreen: View {
@@ -24,6 +51,7 @@ struct HistoryList: View {
     var title: String
     var fixedAccountId: UUID? = nil
     var fixedPersonId: UUID? = nil
+    var fixedTagId: UUID? = nil
 
     @Environment(\.modelContext) private var context
     @Environment(ToastCenter.self) private var toasts
@@ -31,7 +59,9 @@ struct HistoryList: View {
     @Query(filter: #Predicate<Entry> { $0.deletedAt == nil }, sort: \Entry.date, order: .reverse) private var entries: [Entry]
     @Query private var accounts: [Account]
     @Query private var categories: [Category]
-    @Query private var people: [Person]
+    @Query(sort: \Person.name) private var people: [Person]
+    @Query private var peopleGroups: [PeopleGroup]
+    @Query(sort: \Tag.name) private var tags: [Tag]
 
     @State private var period: Period = .month
     @State private var customRange: ClosedRange<Date> = Calendar.current.date(byAdding: .day, value: -30, to: .now)!...Date.now
@@ -41,7 +71,9 @@ struct HistoryList: View {
     @State private var showFilters = false
     @State private var editing: Entry?
 
-    private var lookup: Lookup { Lookup(accounts: accounts, categories: categories, people: people) }
+    private var lookup: Lookup {
+        Lookup(accounts: accounts, categories: categories, people: people, groups: peopleGroups, tags: tags)
+    }
 
     private var interval: DateInterval? { period.interval(custom: customRange) }
 
@@ -55,11 +87,16 @@ struct HistoryList: View {
                 if e.personId != p, !e.shares.contains(where: { $0.personId == p }) { return false }
             }
             if !filter.kinds.isEmpty, !filter.kinds.contains(e.kind) { return false }
-            if !filter.fors.isEmpty, !(e.forWhom.map(filter.fors.contains) ?? false) { return false }
+            if let t = fixedTagId ?? filter.tagId, !e.tagIds.contains(t) { return false }
+            if !filter.paidFor.isEmpty {
+                let le = e.ledger
+                if !filter.paidFor.contains(where: { $0.matches(le) }) { return false }
+            }
             if let c = filter.categoryId, lk.root(e.categoryId)?.id != c { return false }
             if !q.isEmpty {
-                let hay = [e.note, lk.title(for: e), lk.root(e.categoryId)?.name ?? "", lk.tag(for: e)?.0 ?? "",
-                           lk.accounts[e.accountId]?.name ?? ""].joined(separator: " ").lowercased()
+                let names = e.otherPeople.compactMap { lk.people[$0]?.name } + lk.tagNames(e.tagIds)
+                let hay = ([e.note, lk.title(for: e), lk.root(e.categoryId)?.name ?? "", lk.tag(for: e)?.0 ?? "",
+                            lk.accounts[e.accountId]?.name ?? ""] + names).joined(separator: " ").lowercased()
                 if !hay.contains(q) { return false }
             }
             return true
@@ -79,7 +116,7 @@ struct HistoryList: View {
             Section {
                 periodChips
                     .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
-                SummaryCard(mySpending: Ledger.mySpending(ledger), nonPersonal: Ledger.nonPersonal(ledger),
+                SummaryCard(mySpending: Ledger.mySpending(ledger), forOthers: Ledger.forOthers(ledger),
                             received: Ledger.receivedBack(ledger) + Ledger.income(ledger))
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 12, trailing: 16))
             }
@@ -98,12 +135,14 @@ struct HistoryList: View {
                     ForEach(group.items) { e in
                         EntryRow(entry: e, lookup: lookup)
                             .contentShape(Rectangle())
-                            .onTapGesture { Haptics.select(); editing = e }
+                            .onTapGesture { Haptics.select(); if e.kind != .writeOff { editing = e } }
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                 Button(role: .destructive) { delete(e) } label: { Label("Delete", systemImage: "trash") }
                             }
                             .swipeActions(edge: .leading) {
-                                Button { editing = e } label: { Label("Edit", systemImage: "pencil") }.tint(Theme.blue)
+                                if e.kind != .writeOff {
+                                    Button { editing = e } label: { Label("Edit", systemImage: "pencil") }.tint(Theme.blue)
+                                }
                             }
                             .listRowBackground(Theme.background)
                             .listRowSeparatorTint(Theme.separator)
@@ -125,7 +164,7 @@ struct HistoryList: View {
         .scrollContentBackground(.hidden)
         .background(Theme.background)
         .navigationTitle(title)
-        .searchable(text: $search, prompt: "Search notes, categories, people")
+        .searchable(text: $search, prompt: "Search notes, categories, people, #tags")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { showFilters = true } label: {
@@ -144,7 +183,8 @@ struct HistoryList: View {
         .sheet(isPresented: $showFilters) {
             FilterSheet(filter: $filter, accounts: accounts.filter { $0.archivedAt == nil },
                         categories: categories.filter { $0.parentId == nil && $0.archivedAt == nil },
-                        people: people, hideAccount: fixedAccountId != nil)
+                        people: people.filter { $0.archivedAt == nil }, tags: tags.filter { $0.archivedAt == nil },
+                        hideAccount: fixedAccountId != nil, hidePerson: fixedPersonId != nil, hideTag: fixedTagId != nil)
                 .presentationDetents([.medium, .large])
                 .presentationBackground(Theme.surface)
         }
@@ -186,14 +226,14 @@ struct HistoryList: View {
 
 struct SummaryCard: View {
     let mySpending: Paise
-    let nonPersonal: Paise
+    let forOthers: Paise
     let received: Paise
 
     var body: some View {
         HStack(spacing: 0) {
             stat("My spending", mySpending, Theme.accent)
             divider
-            stat("Non-personal", nonPersonal, Theme.lilac)
+            stat("For others", forOthers, Theme.lilac)
             divider
             stat("Money in", received, Theme.green)
         }
@@ -239,7 +279,7 @@ struct EntryRow: View {
                             .background(color.opacity(0.14), in: Capsule())
                             .lineLimit(1)
                     }
-                    Text(entry.note.isEmpty ? (lookup.accounts[entry.accountId]?.name ?? "") : entry.note)
+                    Text(detail)
                         .font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
                 }
             }
@@ -257,6 +297,9 @@ struct EntryRow: View {
         case .transfer:
             Image(systemName: "arrow.left.arrow.right").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.blue)
                 .frame(width: 42, height: 42).background(Theme.blue.opacity(0.15), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        case .writeOff:
+            Image(systemName: "checkmark.seal").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.textSecondary)
+                .frame(width: 42, height: 42).background(Theme.elevated, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
         case .credit where entry.creditType == .repayment:
             Image(systemName: "arrow.uturn.left").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.green)
                 .frame(width: 42, height: 42).background(Theme.green.opacity(0.15), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
@@ -269,7 +312,7 @@ struct EntryRow: View {
         switch entry.kind {
         case .debit: .negative
         case .credit: .always
-        case .transfer: .none
+        case .transfer, .writeOff: .none
         }
     }
 
@@ -278,11 +321,23 @@ struct EntryRow: View {
         case .debit: Theme.textPrimary
         case .credit: Theme.green
         case .transfer: Theme.blue
+        case .writeOff: Theme.textSecondary
         }
     }
 
+    /// Tags first, then the note, else the account.
+    private var detail: String {
+        let tags = lookup.tagNames(entry.tagIds).joined(separator: " ")
+        let rest = entry.note.isEmpty ? (entry.kind == .writeOff ? "" : (lookup.accounts[entry.accountId]?.name ?? "")) : entry.note
+        return [tags, rest].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     private var subline: String {
-        if let mine = entry.myShare { return "Your share \(Money.format(mine))" }
+        if entry.kind == .writeOff {
+            let s = entry.shares.first
+            return s?.mode == .treat ? "Counted as spent on others" : "Counted as my spending"
+        }
+        if let mine = entry.partialMyShare { return "Your share \(Money.format(mine))" }
         let time = entry.date.formatted(date: .omitted, time: .shortened)
         let acct = lookup.accounts[entry.accountId]?.name ?? ""
         return entry.kind == .transfer ? time : "\(acct) · \(time)"
@@ -294,7 +349,10 @@ struct FilterSheet: View {
     let accounts: [Account]
     let categories: [Category]
     let people: [Person]
+    let tags: [Tag]
     var hideAccount = false
+    var hidePerson = false
+    var hideTag = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -306,9 +364,18 @@ struct FilterSheet: View {
                             PillChip(title: k.title, selected: filter.kinds.contains(k)) { toggle(&filter.kinds, k) }
                         }
                     }
-                    group("For") {
-                        ForEach(ForWhom.allCases) { f in
-                            PillChip(title: f.title, selected: filter.fors.contains(f), tint: Theme.color(for: f)) { toggle(&filter.fors, f) }
+                    group("Paid for") {
+                        ForEach(PaidForFilter.allCases, id: \.self) { f in
+                            PillChip(title: f.title, selected: filter.paidFor.contains(f), tint: Theme.lilac) { toggle(&filter.paidFor, f) }
+                        }
+                    }
+                    if !hideTag, !tags.isEmpty {
+                        group("Tag") {
+                            ForEach(tags) { t in
+                                PillChip(title: "#\(t.name)", selected: filter.tagId == t.id) {
+                                    filter.tagId = filter.tagId == t.id ? nil : t.id
+                                }
+                            }
                         }
                     }
                     if !hideAccount {
@@ -327,7 +394,7 @@ struct FilterSheet: View {
                             }
                         }
                     }
-                    if !people.isEmpty {
+                    if !hidePerson, !people.isEmpty {
                         group("Person") {
                             ForEach(people) { p in
                                 PillChip(title: p.name, selected: filter.personId == p.id, tint: Theme.lilac) {

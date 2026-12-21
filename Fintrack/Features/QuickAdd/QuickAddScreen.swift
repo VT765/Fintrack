@@ -12,10 +12,13 @@ struct QuickAddScreen: View {
     @Query(filter: #Predicate<Account> { $0.archivedAt == nil }, sort: \Account.sortOrder) private var accounts: [Account]
     @Query(sort: \Category.sortOrder) private var allCategories: [Category]
     @Query(sort: \Person.name) private var people: [Person]
-    @Query(filter: #Predicate<Entry> { $0.deletedAt == nil }) private var entries: [Entry]
+    @Query(sort: \PeopleGroup.sortOrder) private var groups: [PeopleGroup]
+    @Query(sort: \Tag.name) private var tags: [Tag]
+    @Query(filter: #Predicate<Entry> { $0.deletedAt == nil }, sort: \Entry.date, order: .reverse) private var entries: [Entry]
 
     @State private var model: QuickAddModel
-    @State private var forSheet: ForWhom?
+    @State private var peopleSheet: PeoplePickerSheet.Mode?
+    @State private var showTags = false
     @State private var showRepaymentPicker = false
     @State private var subSheetFor: Category?
     @State private var showDate = false
@@ -33,7 +36,20 @@ struct QuickAddScreen: View {
         _model = State(initialValue: QuickAddModel(editing: editing))
     }
 
-    private var lookup: Lookup { Lookup(accounts: accounts, categories: allCategories, people: people) }
+    private var lookup: Lookup {
+        Lookup(accounts: accounts, categories: allCategories, people: people, groups: groups, tags: tags)
+    }
+
+    /// People paid for most recently, newest first (up to 3), plus whoever is selected.
+    private var recentPeople: [Person] {
+        var ids: [UUID] = []
+        for e in entries.prefix(150) where e.kind == .debit {
+            for id in e.otherPeople where !ids.contains(id) { ids.append(id) }
+            if ids.count >= 3 { break }
+        }
+        if case .person(let id) = model.paidFor, !ids.contains(id) { ids.insert(id, at: 0) }
+        return ids.compactMap { lookup.people[$0] }.filter { $0.archivedAt == nil }
+    }
 
     private var todaySpent: Paise {
         Ledger.mySpending(Ledger.inRange(entries.ledger, Period.today.interval()))
@@ -60,13 +76,12 @@ struct QuickAddScreen: View {
             .transition(.opacity.combined(with: .move(edge: .trailing)))
             metaRow
             if model.kind == .debit {
-                ForSelector(selected: model.forWhom, label: forLabel, namespace: ns) { pick in
-                    if pick == .me {
-                        withAnimation(Theme.Motion.spring) { model.forWhom = .me; model.personId = nil }
-                    } else {
-                        forSheet = pick
-                    }
-                }
+                PaidForRow(paidFor: model.paidFor, personMode: model.personMode, recent: recentPeople,
+                           splitCount: model.splitPeople.count + (model.splitIncludeMe ? 1 : 0),
+                           onMe: { withAnimation(Theme.Motion.spring) { model.chooseMe() } },
+                           onPerson: tapPerson,
+                           onSplit: { peopleSheet = .split },
+                           onMore: { peopleSheet = .single })
                 .transition(.opacity)
             } else if model.kind == .credit {
                 creditTypeRow.transition(.opacity)
@@ -85,13 +100,18 @@ struct QuickAddScreen: View {
         .onAppear { model.ensureDefaults(accounts: accounts) }
         .onChange(of: accounts.count) { model.ensureDefaults(accounts: accounts) }
         .onChange(of: model.kind) { Haptics.select(); model.ensureDefaults(accounts: accounts) }
-        .sheet(item: $forSheet) { mode in
-            ForPickerSheet(mode: mode, model: model, people: people)
+        .sheet(item: $peopleSheet) { mode in
+            PeoplePickerSheet(mode: mode, model: model)
                 .presentationDetents(mode == .split ? [.large] : [.medium, .large])
                 .presentationBackground(Theme.surface)
         }
+        .sheet(isPresented: $showTags) {
+            TagPickerSheet(selected: $model.tagIds)
+                .presentationDetents([.medium, .large])
+                .presentationBackground(Theme.surface)
+        }
         .sheet(isPresented: $showRepaymentPicker) {
-            RepaymentPickerSheet(model: model, people: people)
+            RepaymentPickerSheet(model: model)
                 .presentationDetents([.medium, .large])
                 .presentationBackground(Theme.surface)
         }
@@ -176,9 +196,34 @@ struct QuickAddScreen: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("amountDisplay")
         .padding(.horizontal, 48)
+        .overlay(alignment: .leading) {
+            if model.kind != .transfer {
+                TagButton(count: model.tagIds.count) { showTags = true }
+                    .transition(.opacity)
+            }
+        }
         .overlay(alignment: .trailing) {
             CalculatorToggle(isOn: $showOperators)
         }
+        .overlay(alignment: .bottom) {
+            if model.kind != .transfer, !selectedTags.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    TagChips(names: selectedTags) { id in
+                        withAnimation(Theme.Motion.snappy) { model.tagIds.removeAll { $0 == id } }
+                    }
+                    .padding(.horizontal, 2)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .fixedSize(horizontal: false, vertical: true)
+                .offset(y: 30)
+                .transition(.opacity)
+            }
+        }
+        .animation(Theme.Motion.snappy, value: model.tagIds)
+    }
+
+    private var selectedTags: [(id: UUID, name: String)] {
+        model.tagIds.compactMap { id in lookup.tags[id].map { (id: id, name: $0.name) } }
     }
 
     private var bigAmount: String {
@@ -306,35 +351,47 @@ struct QuickAddScreen: View {
 
     // MARK: Labels
 
-    private var forLabel: String? {
-        switch model.forWhom {
-        case .me: nil
-        case .person, .company, .lent: model.personId.flatMap { lookup.people[$0]?.name }
-        case .split: "Split \(model.splitPeople.count + 1)"
-        }
-    }
-
     private var saveTitle: String { model.isEditing ? "Update" : "Save" }
 
     private var saveSubtitle: String {
         switch model.kind {
         case .transfer: return "Transfer"
         case .credit: return model.creditType == .income ? "Income" : "Received"
+        case .writeOff: return "Write-off"
         case .debit:
-            switch model.forWhom {
+            switch model.paidFor {
             case .me: return "For Me"
-            case .split: return "Split \(model.splitPeople.count + 1)"
-            case .lent: return "Lent · \(forLabel ?? "")"
-            default: return "For \(forLabel ?? model.forWhom.title)"
+            case .split: return "Split \(model.splitPeople.count + (model.splitIncludeMe ? 1 : 0))"
+            case .person(let id):
+                let name = lookup.people[id]?.name ?? "Someone"
+                return model.personMode == .treat ? "Treat · \(name)" : "\(name) pays back"
             }
         }
     }
 
     private var saveTint: Color {
         switch model.kind {
-        case .debit: model.forWhom == .me ? Theme.accent : Theme.color(for: model.forWhom)
+        case .debit:
+            switch model.paidFor {
+            case .me: Theme.accent
+            case .person: Theme.color(for: model.personMode)
+            case .split: Theme.color(for: .paysBack)
+            }
         case .credit: Theme.green
         case .transfer: Theme.blue
+        case .writeOff: Theme.textSecondary
+        }
+    }
+
+    /// First tap picks the person with their usual mode; tapping them again
+    /// switches between "pays me back" and "my treat".
+    private func tapPerson(_ p: Person) {
+        withAnimation(Theme.Motion.spring) {
+            if model.paidFor == .person(p.id) {
+                model.personMode = model.personMode == .paysBack ? .treat : .paysBack
+            } else {
+                model.choose(person: p.id, mode: lookup.defaultMode(for: p.id))
+            }
         }
     }
 
@@ -346,7 +403,7 @@ struct QuickAddScreen: View {
     }
 
     private func save() {
-        let error = model.validate(personKind: { lookup.people[$0]?.kind })
+        let error = model.validate()
         if let error {
             Haptics.error()
             withAnimation(.linear(duration: 0.4)) { shake += 1 }
@@ -397,8 +454,6 @@ struct QuickAddScreen: View {
         dismiss()
     }
 }
-
-extension ForWhom: Identifiable { var id: String { rawValue } }
 
 nonisolated struct Shake: GeometryEffect {
     var amount: CGFloat

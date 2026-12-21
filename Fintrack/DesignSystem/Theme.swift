@@ -50,16 +50,16 @@ enum Theme {
         case .debit: textPrimary
         case .credit: credit
         case .transfer: transfer
+        case .writeOff: textSecondary
         }
     }
 
-    /// Each "For" has its own colour so a wrong pick is obvious at a glance.
-    static func color(for f: ForWhom) -> Color {
-        switch f {
-        case .me: .white
-        case .person: lilac
-        case .company: blue
-        case .lent, .split: orange
+    /// Colour for whose money a share was.
+    static func color(for mode: ShareMode) -> Color {
+        switch mode {
+        case .mine: .white
+        case .paysBack: lilac
+        case .treat: orange
         }
     }
 
@@ -101,32 +101,21 @@ extension Color {
     }
 }
 
-extension ForWhom {
+extension ShareMode {
+    /// Short label for a person's share.
     var title: String {
         switch self {
-        case .me: "Me"
-        case .person: "Person"
-        case .company: "Company"
-        case .lent: "Lent"
-        case .split: "Split"
+        case .mine: "Mine"
+        case .paysBack: "Pays back"
+        case .treat: "My treat"
         }
     }
 
     var symbol: String {
         switch self {
-        case .me: "person.fill"
-        case .person: "heart.fill"
-        case .company: "briefcase.fill"
-        case .lent: "arrow.uturn.right"
-        case .split: "person.3.fill"
-        }
-    }
-
-    var personKind: PersonKind? {
-        switch self {
-        case .me: nil
-        case .company: .company
-        case .person, .lent, .split: .person
+        case .mine: "person.fill"
+        case .paysBack: "arrow.uturn.backward"
+        case .treat: "gift.fill"
         }
     }
 }
@@ -137,6 +126,7 @@ extension EntryKind {
         case .debit: "Debit"
         case .credit: "Credit"
         case .transfer: "Transfer"
+        case .writeOff: "Write-off"
         }
     }
 }

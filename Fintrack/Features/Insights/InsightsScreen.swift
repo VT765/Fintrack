@@ -2,11 +2,22 @@ import SwiftUI
 import SwiftData
 import Charts
 
+/// What the charts count: only my own share, or every rupee that left my accounts.
+enum InsightScope: String, CaseIterable, Identifiable {
+    case mine, all
+    var id: Self { self }
+    var title: String { self == .mine ? "My spending" : "All money out" }
+}
+
 struct InsightsScreen: View {
     @Query(filter: #Predicate<Entry> { $0.deletedAt == nil }) private var entries: [Entry]
     @Query private var categories: [Category]
+    @Query(sort: \Person.name) private var people: [Person]
+    @Query(sort: \Tag.name) private var tags: [Tag]
+    @Query(sort: \TagGroup.sortOrder) private var tagGroups: [TagGroup]
 
     @State private var period: Period = .month
+    @State private var scope: InsightScope = .mine
     @State private var customRange: ClosedRange<Date> = Calendar.current.date(byAdding: .month, value: -3, to: .now)!...Date.now
     @State private var showCustom = false
     @State private var selectedSlice: Double?
@@ -19,6 +30,9 @@ struct InsightsScreen: View {
         let color: Color
         let amount: Paise
     }
+
+    private static let uncategorised = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
+    private static let writtenOff = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
 
     var body: some View {
         let all = entries.ledger
@@ -40,9 +54,16 @@ struct InsightsScreen: View {
                         }
                     }
 
+                    Picker("Count", selection: $scope) {
+                        ForEach(InsightScope.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+
+                    totalsCard(ranged)
                     donutCard(slices: slices, total: total)
                     trendCard(all)
-                    splitCard(ranged)
+                    tagsCard(ranged)
+                    peopleCard(ranged, all: all)
                     incomeCard(ranged)
                 }
                 .padding(16)
@@ -50,6 +71,7 @@ struct InsightsScreen: View {
             .background(Theme.background)
             .navigationTitle("Insights")
             .animation(Theme.Motion.spring, value: period)
+            .animation(Theme.Motion.spring, value: scope)
             .sheet(isPresented: $showCustom) {
                 CustomRangeSheet(range: $customRange)
                     .presentationDetents([.medium])
@@ -61,13 +83,16 @@ struct InsightsScreen: View {
 
     private func makeSlices(_ ranged: [LedgerEntry]) -> [Slice] {
         let byId = Dictionary(categories.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        func root(_ id: UUID?) -> Category? {
-            guard let id, let c = byId[id] else { return nil }
-            return c.parentId.flatMap { byId[$0] } ?? c
+        func key(_ e: LedgerEntry) -> UUID {
+            if e.kind == .writeOff { return Self.writtenOff }
+            guard let id = e.categoryId, let c = byId[id] else { return Self.uncategorised }
+            return c.parentId.flatMap { byId[$0]?.id } ?? c.id
         }
-        let other = UUID(uuidString: "00000000-0000-0000-0000-000000000000")!
-        let totals = Ledger.spending(ranged) { root($0.categoryId)?.id ?? other }
+        let totals = scope == .mine ? Ledger.spending(ranged, by: key) : Ledger.moneyOut(ranged, by: key)
         return totals.map { id, amount in
+            if id == Self.writtenOff {
+                return Slice(id: id, name: "Written off", icon: "✅", color: Theme.textTertiary, amount: amount)
+            }
             let c = byId[id]
             return Slice(id: id, name: c?.name ?? "Uncategorised", icon: c?.icon ?? "✨",
                          color: Theme.category(c?.colorHex ?? 0x8E8E93), amount: amount)
@@ -75,12 +100,63 @@ struct InsightsScreen: View {
         .sorted { $0.amount > $1.amount }
     }
 
+    // MARK: Three totals
+
+    private func totalsCard(_ ranged: [LedgerEntry]) -> some View {
+        let mine = Ledger.mySpending(ranged)
+        let others = Ledger.spentOnOthers(ranged)
+        let back = Ledger.paidToGetBack(ranged)
+        let out = Ledger.totalOut(ranged)
+        return Card {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .firstTextBaseline) {
+                    SectionHeader(title: "Money out")
+                    AmountText(paise: out, size: 20, weight: .bold)
+                }
+                HStack(spacing: 10) {
+                    tile("My spending", mine, Theme.color(for: .mine))
+                    tile("Spent on others", others, Theme.color(for: .treat))
+                    tile("To get back", back, Theme.color(for: .paysBack))
+                }
+                GeometryReader { geo in
+                    let sum = max(mine + others + back, 1)
+                    let w = geo.size.width - 8
+                    HStack(spacing: 4) {
+                        Capsule().fill(Theme.color(for: .mine))
+                            .frame(width: max(mine > 0 ? 6 : 0, w * CGFloat(mine) / CGFloat(sum) * (appeared ? 1 : 0)))
+                        Capsule().fill(Theme.color(for: .treat))
+                            .frame(width: max(others > 0 ? 6 : 0, w * CGFloat(others) / CGFloat(sum) * (appeared ? 1 : 0)))
+                        Capsule().fill(Theme.color(for: .paysBack))
+                            .frame(width: max(back > 0 ? 6 : 0, w * CGFloat(back) / CGFloat(sum) * (appeared ? 1 : 0)))
+                        Spacer(minLength: 0)
+                    }
+                }
+                .frame(height: 10)
+                Text("Only “My spending” is your own cost. Treats are money you chose to spend on others; “to get back” is money others owe you for this period.")
+                    .font(.caption).foregroundStyle(Theme.textTertiary)
+            }
+        }
+    }
+
+    private func tile(_ title: String, _ value: Paise, _ tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
+                Circle().fill(tint).frame(width: 7, height: 7)
+                Text(title).font(.caption2.weight(.semibold)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+            }
+            AmountText(paise: value, size: 15, weight: .bold)
+                .lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
     // MARK: Donut
 
     private func donutCard(slices: [Slice], total: Paise) -> some View {
         Card {
             VStack(alignment: .leading, spacing: 16) {
-                SectionHeader(title: "Where my money went")
+                SectionHeader(title: scope == .mine ? "Where my money went" : "Where all money went")
                 if slices.isEmpty {
                     EmptyState(symbol: "chart.pie", title: "No spending yet", message: "Save a few entries to see your categories.")
                 } else {
@@ -97,7 +173,7 @@ struct InsightsScreen: View {
                         .frame(height: 220)
 
                         VStack(spacing: 4) {
-                            Text(highlighted.map { "\($0.icon) \($0.name)" } ?? "My spending")
+                            Text(highlighted.map { "\($0.icon) \($0.name)" } ?? scope.title)
                                 .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                                 .lineLimit(1)
                             AmountText(paise: highlighted?.amount ?? total, size: 24, weight: .bold)
@@ -139,7 +215,6 @@ struct InsightsScreen: View {
         let id: Date
         let label: String
         let spending: Paise
-        let income: Paise
     }
 
     private func trendCard(_ all: [LedgerEntry]) -> some View {
@@ -149,7 +224,7 @@ struct InsightsScreen: View {
                   let m = cal.dateInterval(of: .month, for: ref) else { return nil }
             let r = Ledger.inRange(all, m)
             return MonthPoint(id: m.start, label: m.start.formatted(.dateTime.month(.abbreviated)),
-                              spending: Ledger.mySpending(r), income: Ledger.income(r))
+                              spending: scope == .mine ? Ledger.mySpending(r) : Ledger.totalOut(r))
         }
         let avg = points.isEmpty ? 0 : points.reduce(0) { $0 + $1.spending } / points.count
         return Card {
@@ -178,27 +253,92 @@ struct InsightsScreen: View {
         }
     }
 
-    // MARK: Personal vs non-personal
+    // MARK: Tags
 
-    private func splitCard(_ ranged: [LedgerEntry]) -> some View {
-        let mine = Ledger.mySpending(ranged)
-        let non = Ledger.nonPersonal(ranged)
-        let total = max(mine + non, 1)
+    private func tagsCard(_ ranged: [LedgerEntry]) -> some View {
+        let totals = Ledger.byTag(ranged)
+        let byGroup = Dictionary(grouping: tags.filter { totals[$0.id] != nil }) { $0.groupId }
+        let groups = tagGroups.filter { byGroup[$0.id] != nil }
+        let loose = tags.filter { t in totals[t.id] != nil && !tagGroups.contains { $0.id == t.groupId } }
         return Card {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Personal vs non-personal")
-                GeometryReader { geo in
-                    HStack(spacing: 4) {
-                        Capsule().fill(Theme.accent)
-                            .frame(width: max(8, (geo.size.width - 4) * CGFloat(mine) / CGFloat(total) * (appeared ? 1 : 0)))
-                        Capsule().fill(Theme.lilac)
+                SectionHeader(title: "By tag", trailing: "total · my share")
+                if totals.isEmpty {
+                    Text("Add #tags to entries (trips, events, projects) to see what each one cost in total and your own share of it.")
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                } else {
+                    ForEach(groups) { g in
+                        tagGroup(g.name, symbol: g.symbol, tags: byGroup[g.id] ?? [], totals: totals)
                     }
+                    if !loose.isEmpty { tagGroup("Other", symbol: "number", tags: loose, totals: totals) }
                 }
-                .frame(height: 14)
-                HStack {
-                    legend("Personal", mine, Theme.accent)
-                    Spacer()
-                    legend("For others & company", non, Theme.lilac)
+            }
+        }
+    }
+
+    private func tagGroup(_ name: String, symbol: String, tags: [Tag], totals: [UUID: Ledger.TagTotals]) -> some View {
+        let sorted = tags.sorted { (totals[$0.id]?.moneyOut ?? 0) > (totals[$1.id]?.moneyOut ?? 0) }
+        return VStack(alignment: .leading, spacing: 8) {
+            Label(name, systemImage: symbol).font(.caption.weight(.bold)).foregroundStyle(Theme.textSecondary)
+            ForEach(sorted) { t in
+                let v = totals[t.id] ?? Ledger.TagTotals()
+                NavigationLink {
+                    HistoryList(title: "#\(t.name)", fixedTagId: t.id)
+                } label: {
+                    HStack(spacing: 10) {
+                        Text("#\(t.name)").font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Text("\(v.count)").font(.caption2.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 1) {
+                            AmountText(paise: v.moneyOut, size: 15, weight: .bold)
+                            if v.mine != v.moneyOut {
+                                Text("mine \(Money.format(v.mine))").font(.caption2).foregroundStyle(Theme.textSecondary)
+                            }
+                            if v.income > 0 {
+                                Text("in \(Money.format(v.income))").font(.caption2).foregroundStyle(Theme.green)
+                            }
+                        }
+                        Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    // MARK: People
+
+    private func peopleCard(_ ranged: [LedgerEntry], all: [LedgerEntry]) -> some View {
+        let rows: [(person: Person, paid: Paise, pending: Paise)] = people
+            .map { ($0, Ledger.paidFor(person: $0.id, entries: ranged), Ledger.due(person: $0.id, entries: all)) }
+            .filter { $0.1 > 0 }
+            .sorted { $0.1 > $1.1 }
+        return Card {
+            VStack(alignment: .leading, spacing: 14) {
+                SectionHeader(title: "Paid for others", trailing: "paid · still owed")
+                if rows.isEmpty {
+                    Text("Nothing paid for anyone else in this period.")
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                }
+                ForEach(rows.prefix(8), id: \.person.id) { r in
+                    NavigationLink {
+                        PersonDetail(person: r.person)
+                    } label: {
+                        HStack(spacing: 10) {
+                            Avatar(name: r.person.name, kind: r.person.kind, size: 30)
+                            Text(r.person.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 1) {
+                                AmountText(paise: r.paid, size: 15, weight: .bold)
+                                Text(r.pending > 0 ? "owes \(Money.format(r.pending))" : "settled")
+                                    .font(.caption2).foregroundStyle(r.pending > 0 ? Theme.green : Theme.textTertiary)
+                            }
+                            Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                 }
             }
         }
@@ -212,11 +352,11 @@ struct InsightsScreen: View {
         let net = income - out
         return Card {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Income vs expense")
+                SectionHeader(title: "Income vs money out")
                 Chart {
                     BarMark(x: .value("Amount", appeared ? Double(income) / 100 : 0), y: .value("Type", "Income"))
                         .foregroundStyle(Theme.green).cornerRadius(6)
-                    BarMark(x: .value("Amount", appeared ? Double(out) / 100 : 0), y: .value("Type", "Expense"))
+                    BarMark(x: .value("Amount", appeared ? Double(out) / 100 : 0), y: .value("Type", "Money out"))
                         .foregroundStyle(Theme.red.opacity(0.85)).cornerRadius(6)
                 }
                 .chartXAxis(.hidden)

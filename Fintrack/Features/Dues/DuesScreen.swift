@@ -4,80 +4,97 @@ import SwiftData
 struct DuesScreen: View {
     @Query(filter: #Predicate<Entry> { $0.deletedAt == nil }) private var entries: [Entry]
     @Query(sort: \Person.name) private var people: [Person]
-    @State private var claimFor: Person?
+    @Query(sort: \PeopleGroup.sortOrder) private var groups: [PeopleGroup]
+    @State private var settleFor: Person?
+    @State private var openPerson: Person?
     @State private var showAdd = false
 
-    private var dues: [(person: Person, amount: Paise)] {
+    private struct Item: Identifiable {
+        let person: Person
+        let due: Paise
+        let paidFor: Paise
+        var id: UUID { person.id }
+    }
+
+    private var items: [Item] {
         let ledger = entries.ledger
-        return people.filter { $0.archivedAt == nil }
-            .map { ($0, Ledger.due(person: $0.id, entries: ledger)) }
+        return people.filter { $0.archivedAt == nil }.map {
+            Item(person: $0, due: Ledger.due(person: $0.id, entries: ledger),
+                 paidFor: Ledger.paidFor(person: $0.id, entries: ledger))
+        }
     }
 
     var body: some View {
-        let all = dues
-        let people = all.filter { $0.person.kind == .person }
-        let companies = all.filter { $0.person.kind == .company }
-        let receive = all.filter { $0.amount > 0 }.reduce(0) { $0 + $1.amount }
-        let owe = all.filter { $0.amount < 0 }.reduce(0) { $0 - $1.amount }
+        let all = items
+        let receive = all.filter { $0.due > 0 }.reduce(0) { $0 + $1.due }
+        let owe = all.filter { $0.due < 0 }.reduce(0) { $0 - $1.due }
+        let liveGroups = groups.filter { $0.archivedAt == nil }
 
         NavigationStack {
             ScrollView {
                 VStack(spacing: 22) {
                     HStack(spacing: 12) {
-                        DueTotalCard(title: "You'll receive", amount: receive, tint: Theme.green, symbol: "arrow.down.left")
+                        DueTotalCard(title: "You'll get back", amount: receive, tint: Theme.green, symbol: "arrow.down.left")
                         DueTotalCard(title: "You owe", amount: owe, tint: Theme.orange, symbol: "arrow.up.right")
                     }
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        SectionHeader(title: "Company claims",
-                                      trailing: Money.format(companies.filter { $0.amount > 0 }.reduce(0) { $0 + $1.amount }) + " pending")
-                        if companies.isEmpty {
-                            hint("Pick For → Company when you pay for work. It shows here until they reimburse you.")
-                        }
-                        ForEach(companies, id: \.person.id) { item in
-                            ClaimCard(person: item.person, pending: item.amount) { claimFor = item.person }
-                        }
+                    if all.isEmpty {
+                        hint("Pay for someone from Add → Paid for. Anyone who pays you back shows up here until they settle.")
                     }
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        SectionHeader(title: "People")
-                        if people.isEmpty {
-                            hint("Lend money or split a bill and each person's balance shows up here.")
-                        }
-                        VStack(spacing: 0) {
-                            ForEach(Array(people.sorted { abs($0.amount) > abs($1.amount) }.enumerated()), id: \.element.person.id) { i, item in
-                                NavigationLink {
-                                    PersonDetail(person: item.person)
-                                } label: {
-                                    PersonDueRow(person: item.person, amount: item.amount)
-                                }
-                                .buttonStyle(.plain)
-                                if i < people.count - 1 { Divider().overlay(Theme.separator).padding(.leading, 64) }
-                            }
-                        }
-                        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.medium, style: .continuous))
+                    ForEach(liveGroups) { g in
+                        let list = all.filter { $0.person.groupId == g.id }
+                        if !list.isEmpty { section(title: g.name, symbol: g.symbol, list: list) }
                     }
+                    let loose = all.filter { i in !liveGroups.contains { $0.id == i.person.groupId } }
+                    if !loose.isEmpty { section(title: "Others", symbol: "person.fill", list: loose) }
                 }
                 .padding(16)
             }
             .background(Theme.background)
             .navigationTitle("Dues")
+            .navigationDestination(item: $openPerson) { PersonDetail(person: $0) }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showAdd = true } label: { Image(systemName: "person.badge.plus") }
                         .accessibilityLabel("Add person or company")
                 }
             }
-            .sheet(item: $claimFor) { p in
+            .sheet(item: $settleFor) { p in
                 SettleSheet(person: p, pending: Ledger.due(person: p.id, entries: entries.ledger))
-                    .presentationDetents([.medium])
+                    .presentationDetents([.large])
                     .presentationBackground(Theme.surface)
             }
             .sheet(isPresented: $showAdd) {
                 AddPersonSheet()
-                    .presentationDetents([.height(280)])
+                    .presentationDetents([.height(300)])
                     .presentationBackground(Theme.surface)
             }
+        }
+    }
+
+    private func section(title: String, symbol: String, list: [Item]) -> some View {
+        let pending = list.filter { $0.due > 0 }.reduce(0) { $0 + $1.due }
+        let sorted = list.sorted {
+            if ($0.due != 0) != ($1.due != 0) { return $0.due != 0 }
+            if abs($0.due) != abs($1.due) { return abs($0.due) > abs($1.due) }
+            return $0.person.name < $1.person.name
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.caption.weight(.bold)).foregroundStyle(Theme.textSecondary)
+                SectionHeader(title: title, trailing: pending > 0 ? Money.format(pending) + " pending" : nil)
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(sorted.enumerated()), id: \.element.id) { i, item in
+                    // The row opens the person; its Settle button is a separate target.
+                    PersonDueRow(person: item.person, amount: item.due, paidFor: item.paidFor,
+                                 onOpen: { openPerson = item.person },
+                                 onSettle: { settleFor = item.person })
+                    if i < sorted.count - 1 { Divider().overlay(Theme.separator).padding(.leading, 64) }
+                }
+            }
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.medium, style: .continuous))
         }
     }
 
@@ -115,64 +132,75 @@ struct DueTotalCard: View {
     }
 }
 
-struct ClaimCard: View {
-    let person: Person
-    let pending: Paise
-    let onClaim: () -> Void
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Avatar(name: person.name, kind: .company, size: 42)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(person.name).font(.subheadline.weight(.semibold))
-                Text(pending > 0 ? "Pending claim" : "All settled").font(.caption).foregroundStyle(Theme.textSecondary)
-            }
-            Spacer()
-            VStack(alignment: .trailing, spacing: 6) {
-                AmountText(paise: max(pending, 0), size: 17, weight: .bold, color: pending > 0 ? Theme.blue : Theme.textSecondary)
-                if pending > 0 {
-                    Button("Mark claimed", action: onClaim)
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 10).padding(.vertical, 5)
-                        .background(Theme.blue, in: Capsule())
-                        .buttonStyle(PressableStyle())
-                }
-            }
-        }
-        .padding(14)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.medium, style: .continuous))
-    }
-}
-
 struct PersonDueRow: View {
     let person: Person
     let amount: Paise
+    var paidFor: Paise = 0
+    var onOpen: () -> Void = {}
+    var onSettle: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 12) {
-            Avatar(name: person.name, kind: person.kind, size: 40)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(person.name).font(.subheadline.weight(.semibold))
-                Text(amount > 0 ? "Owes you" : amount < 0 ? "You owe" : "Settled up")
-                    .font(.caption).foregroundStyle(Theme.textSecondary)
+            HStack(spacing: 12) {
+                Avatar(name: person.name, kind: person.kind, size: 40)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(person.name).font(.subheadline.weight(.semibold))
+                    Text(status).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                }
+                Spacer()
+                AmountText(paise: abs(amount), size: 16, weight: .bold,
+                           color: amount > 0 ? Theme.green : amount < 0 ? Theme.orange : Theme.textTertiary)
             }
-            Spacer()
-            AmountText(paise: abs(amount), size: 16, weight: .bold,
-                       color: amount > 0 ? Theme.green : amount < 0 ? Theme.orange : Theme.textTertiary)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            VStack(alignment: .trailing, spacing: 6) {
+                if amount > 0, let onSettle {
+                    Button("Settle", action: onSettle)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.black)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(Theme.green, in: Capsule())
+                        .buttonStyle(PressableStyle())
+                        .accessibilityLabel("Settle \(person.name)")
+                }
+            }
             Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                .accessibilityHidden(true)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .contentShape(Rectangle())
+        .onTapGesture {
+            Haptics.select()
+            onOpen()
+        }
+    }
+
+    private var status: String {
+        if amount > 0 { return "Owes you" }
+        if amount < 0 { return "You owe" }
+        return paidFor > 0 ? "Settled · paid for \(Money.format(paidFor))" : "Settled up"
     }
 }
 
-/// Mark Claimed (company) or Record Payment (person).
-/// Positive pending → they pay me (credit · repayment). Negative → I pay them (debit · lent).
+/// Settle up with someone. Positive pending → they pay me (a repayment), with an
+/// option to close whatever is left as my spending or as spent on them.
+/// Negative pending → I pay them.
 struct SettleSheet: View {
     let person: Person
     let pending: Paise
+
+    enum Rest: String, CaseIterable, Identifiable {
+        case keep, mine, treat
+        var id: Self { self }
+        var title: String {
+            switch self {
+            case .keep: "Keep pending"
+            case .mine: "My spending"
+            case .treat: "Spent on them"
+            }
+        }
+    }
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -181,51 +209,80 @@ struct SettleSheet: View {
 
     @State private var text = ""
     @State private var accountId: UUID?
+    @State private var rest: Rest = .keep
 
     private var incoming: Bool { pending >= 0 }
     private var amount: Paise { Calculator(expression: text.replacingOccurrences(of: ",", with: ".")).paise ?? 0 }
+    private var remainder: Paise { incoming ? max(pending - amount, 0) : 0 }
+    private var closesRest: Bool { remainder > 0 && rest != .keep }
+
+    private var canSave: Bool {
+        if amount > 0 { return accountId != nil && (!incoming || amount <= pending || pending == 0) }
+        return closesRest
+    }
 
     var body: some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack(spacing: 12) {
-                    Avatar(name: person.name, kind: person.kind, size: 44)
-                    VStack(alignment: .leading) {
-                        Text(person.name).font(.headline)
-                        Text(incoming ? "Pending \(Money.format(pending))" : "You owe \(Money.format(-pending))")
-                            .font(.subheadline).foregroundStyle(Theme.textSecondary)
-                    }
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: incoming ? "Amount received" : "Amount paid")
-                    HStack {
-                        Text("₹").font(Theme.Font.amount(30)).foregroundStyle(Theme.textSecondary)
-                        TextField("0", text: $text)
-                            .keyboardType(.decimalPad)
-                            .font(Theme.Font.amount(36, weight: .bold))
-                    }
-                    .padding(14)
-                    .background(Theme.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
-                }
-                VStack(alignment: .leading, spacing: 8) {
-                    SectionHeader(title: incoming ? "Arrived in" : "Paid from")
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(accounts) { a in
-                                PillChip(title: a.name, symbol: a.kind.symbol, selected: accountId == a.id) { accountId = a.id }
-                            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    HStack(spacing: 12) {
+                        Avatar(name: person.name, kind: person.kind, size: 44)
+                        VStack(alignment: .leading) {
+                            Text(person.name).font(.headline)
+                            Text(incoming ? "Owes you \(Money.format(pending))" : "You owe \(Money.format(-pending))")
+                                .font(.subheadline).foregroundStyle(Theme.textSecondary)
                         }
                     }
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionHeader(title: incoming ? "Amount received" : "Amount paid")
+                        HStack {
+                            Text("₹").font(Theme.Font.amount(30)).foregroundStyle(Theme.textSecondary)
+                            TextField("0", text: $text)
+                                .keyboardType(.decimalPad)
+                                .font(Theme.Font.amount(36, weight: .bold))
+                                .accessibilityLabel(incoming ? "Amount received" : "Amount paid")
+                        }
+                        .padding(14)
+                        .background(Theme.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
+                        if incoming, amount > pending, pending > 0 {
+                            Text("That's more than they owe.").font(.footnote).foregroundStyle(Theme.red)
+                        }
+                    }
+                    if amount > 0 {
+                        VStack(alignment: .leading, spacing: 8) {
+                            SectionHeader(title: incoming ? "Arrived in" : "Paid from")
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(accounts) { a in
+                                        PillChip(title: a.name, symbol: a.kind.symbol, selected: accountId == a.id) { accountId = a.id }
+                                    }
+                                }
+                            }
+                        }
+                        .transition(.opacity)
+                    }
+                    if remainder > 0 {
+                        VStack(alignment: .leading, spacing: 8) {
+                            SectionHeader(title: "The other \(Money.format(remainder))")
+                            Picker("Remaining", selection: $rest) {
+                                ForEach(Rest.allCases) { Text($0.title).tag($0) }
+                            }
+                            .pickerStyle(.segmented)
+                            Text(restHint).font(.footnote).foregroundStyle(Theme.textSecondary)
+                        }
+                        .transition(.opacity)
+                    }
                 }
-                Spacer()
+                .padding(20)
+                .animation(Theme.Motion.spring, value: remainder)
+                .animation(Theme.Motion.spring, value: amount > 0)
             }
-            .padding(20)
-            .navigationTitle(person.kind == .company ? "Mark claimed" : "Record payment")
+            .navigationTitle(incoming ? "Settle up" : "Pay back")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).fontWeight(.bold).disabled(amount <= 0 || accountId == nil)
+                    Button("Save", action: save).fontWeight(.bold).disabled(!canSave)
                 }
             }
         }
@@ -236,24 +293,57 @@ struct SettleSheet: View {
         }
     }
 
-    private func save() {
-        guard let accountId, amount > 0 else { return }
-        let e: Entry
-        if incoming {
-            e = Entry(kind: .credit, amount: amount, date: .now, accountId: accountId)
-            e.creditType = .repayment
-            e.note = person.kind == .company ? "Claim received" : "Paid back"
-        } else {
-            e = Entry(kind: .debit, amount: amount, date: .now, accountId: accountId)
-            e.forWhom = .lent
-            e.note = "Settled up"
+    private var restHint: String {
+        switch rest {
+        case .keep: "Stays in Dues until they pay the rest."
+        case .mine: "They won't pay it: it becomes part of your spending, and the balance closes."
+        case .treat: "Consider it a treat: it counts as spent on others, and the balance closes."
         }
-        e.personId = person.id
-        context.insert(e)
+    }
+
+    private func save() {
+        var made: [Entry] = []
+        if amount > 0, let accountId {
+            let e: Entry
+            if incoming {
+                e = Entry(kind: .credit, amount: amount, date: .now, accountId: accountId)
+                e.creditType = .repayment
+                e.personId = person.id
+                e.note = person.kind == .company ? "Claim received" : "Paid back"
+            } else {
+                e = Entry(kind: .debit, amount: amount, date: .now, accountId: accountId)
+                e.note = "Settled up"
+                let share = Share(personId: person.id, amount: amount, mode: .paysBack)
+                context.insert(share)
+                share.entry = e
+            }
+            context.insert(e)
+            made.append(e)
+        }
+        if closesRest {
+            let w = Entry(kind: .writeOff, amount: remainder, date: .now, accountId: Ledger.noAccount)
+            w.personId = person.id
+            w.note = rest == .mine ? "Closed · my spending" : "Closed · my treat"
+            let share = rest == .mine ? Share(personId: nil, amount: remainder, mode: .mine)
+                                      : Share(personId: person.id, amount: remainder, mode: .treat)
+            context.insert(w)
+            context.insert(share)
+            share.entry = w
+            made.append(w)
+        }
+        guard !made.isEmpty else { return }
+        if made.contains(where: { Validation.validate($0.ledger) != nil }) {
+            made.forEach(context.delete)
+            Haptics.error()
+            toasts.show("Couldn't save this settlement", symbol: "exclamationmark.circle.fill")
+            return
+        }
         try? context.save()
         Haptics.success()
-        toasts.show(incoming ? "Received \(Money.format(amount))" : "Paid \(Money.format(amount))", actionTitle: "Undo") {
-            context.delete(e)
+        let message = amount > 0 ? (incoming ? "Received \(Money.format(amount))" : "Paid \(Money.format(amount))")
+                                 : "Closed \(Money.format(remainder))"
+        toasts.show(message, actionTitle: "Undo") {
+            made.forEach(context.delete)
             try? context.save()
         }
         dismiss()
@@ -274,7 +364,7 @@ struct PersonDetail: View {
                         settle = true
                     } label: {
                         HStack {
-                            Text(due > 0 ? "Record payment" : "Pay back").fontWeight(.bold)
+                            Text(due > 0 ? "Settle up" : "Pay back").fontWeight(.bold)
                             Spacer()
                             Text(due > 0 ? "Owes \(Money.format(due))" : "You owe \(Money.format(-due))").font(.subheadline.weight(.semibold))
                         }
@@ -290,7 +380,7 @@ struct PersonDetail: View {
             }
             .sheet(isPresented: $settle) {
                 SettleSheet(person: person, pending: due)
-                    .presentationDetents([.medium])
+                    .presentationDetents([.large])
                     .presentationBackground(Theme.surface)
             }
     }
@@ -299,20 +389,31 @@ struct PersonDetail: View {
 struct AddPersonSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Query(sort: \PeopleGroup.sortOrder) private var groups: [PeopleGroup]
     @State private var name = ""
-    @State private var kind: PersonKind = .person
+    @State private var groupId: UUID?
+
+    private var liveGroups: [PeopleGroup] { groups.filter { $0.archivedAt == nil } }
+    private var group: PeopleGroup? { liveGroups.first { $0.id == groupId } }
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
-                Picker("Kind", selection: $kind) {
-                    Text("Person").tag(PersonKind.person)
-                    Text("Company").tag(PersonKind.company)
+            VStack(alignment: .leading, spacing: 16) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(liveGroups) { g in
+                            PillChip(title: g.name, symbol: g.symbol, selected: groupId == g.id) { groupId = g.id }
+                        }
+                    }
                 }
-                .pickerStyle(.segmented)
-                TextField(kind == .company ? "Company name" : "Name", text: $name)
+                TextField(group?.isCompany == true ? "Company name" : "Name", text: $name)
                     .padding(14)
                     .background(Theme.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
+                if let group {
+                    Text(group.paysBackByDefault ? "Paying for them is counted as “pays me back” by default."
+                                                 : "Paying for them is counted as “my treat” by default.")
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                }
                 Spacer()
             }
             .padding(20)
@@ -322,7 +423,8 @@ struct AddPersonSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
-                        context.insert(Person(name: name.trimmingCharacters(in: .whitespaces), kind: kind))
+                        context.insert(Person(name: name.trimmingCharacters(in: .whitespaces),
+                                              kind: group?.isCompany == true ? .company : .person, groupId: groupId))
                         try? context.save()
                         Haptics.success()
                         dismiss()
@@ -332,5 +434,6 @@ struct AddPersonSheet: View {
                 }
             }
         }
+        .onAppear { groupId = groupId ?? liveGroups.first { !$0.isCompany && $0.paysBackByDefault }?.id ?? liveGroups.first?.id }
     }
 }

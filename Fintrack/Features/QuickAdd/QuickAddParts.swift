@@ -8,7 +8,7 @@ struct KindSwitcher: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            ForEach(EntryKind.allCases, id: \.self) { k in
+            ForEach(EntryKind.userKinds, id: \.self) { k in
                 let selected = k == kind
                 Button {
                     withAnimation(Theme.Motion.spring) { kind = k }
@@ -38,6 +38,7 @@ struct KindSwitcher: View {
         case .debit: .white
         case .credit: Theme.green
         case .transfer: Theme.blue
+        case .writeOff: Theme.textSecondary
         }
     }
 }
@@ -274,49 +275,66 @@ struct DateSheet: View {
     }
 }
 
-// MARK: - For selector (Me · Person · Company · Lent · Split)
+// MARK: - Tags under the amount
 
-struct ForSelector: View {
-    let selected: ForWhom
-    let label: String?
-    var namespace: Namespace.ID
-    let onPick: (ForWhom) -> Void
+/// The leading button beside the amount: opens the tag picker.
+struct TagButton: View {
+    let count: Int
+    let action: () -> Void
 
     var body: some View {
-        HStack(spacing: 2) {
-            ForEach(ForWhom.allCases) { f in
-                let isOn = f == selected
-                Button {
-                    Haptics.select()
-                    onPick(f)
-                } label: {
-                    HStack(spacing: 4) {
-                        if isOn { Image(systemName: f.symbol).font(.system(size: 10, weight: .bold)) }
-                        Text(isOn ? (label ?? f.title) : f.title)
-                            .font(.system(size: 13, weight: isOn ? .bold : .medium))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(isOn ? Color.black : Theme.color(for: f).opacity(0.75))
-                    .padding(.horizontal, isOn ? 12 : 6)
-                    .frame(maxWidth: isOn ? nil : .infinity)
-                    .frame(height: 34)
-                    .background {
-                        if isOn {
-                            Capsule().fill(Theme.color(for: f))
-                                .matchedGeometryEffect(id: "for", in: namespace)
-                        }
+        Button {
+            Haptics.select()
+            action()
+        } label: {
+            Image(systemName: "number")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(count > 0 ? Color.black : Theme.textPrimary)
+                .frame(width: 40, height: 40)
+                .background(count > 0 ? Color.white : Theme.elevated, in: Circle())
+                .overlay(alignment: .topTrailing) {
+                    if count > 1 {
+                        Text("\(count)")
+                            .font(.system(size: 10, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .frame(width: 16, height: 16)
+                            .background(Theme.accentDeep, in: Circle())
+                            .offset(x: 3, y: -3)
                     }
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("For \(f.title)")
-                .accessibilityAddTraits(isOn ? .isSelected : [])
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel("Tags")
+        .accessibilityValue(count == 0 ? "None" : "\(count)")
+    }
+}
+
+/// Small #tag chips; tap one to remove it.
+struct TagChips: View {
+    let names: [(id: UUID, name: String)]
+    let onRemove: (UUID) -> Void
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(names, id: \.id) { t in
+                Button {
+                    Haptics.select()
+                    onRemove(t.id)
+                } label: {
+                    HStack(spacing: 3) {
+                        Text("#\(t.name)").font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                        Image(systemName: "xmark").font(.system(size: 8, weight: .heavy)).opacity(0.6)
+                    }
+                    .foregroundStyle(Theme.textPrimary)
+                    .padding(.horizontal, 9)
+                    .frame(height: 26)
+                    .background(Theme.elevated, in: Capsule())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel("Tag \(t.name)")
+                .accessibilityHint("Double tap to remove")
             }
         }
-        .padding(3)
-        .background(Theme.surface, in: Capsule())
-        .overlay(Capsule().strokeBorder(Theme.color(for: selected).opacity(selected == .me ? 0.08 : 0.5)))
-        .animation(Theme.Motion.spring, value: selected)
-        .animation(Theme.Motion.spring, value: label)
     }
 }
 

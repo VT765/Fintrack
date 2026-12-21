@@ -63,5 +63,17 @@ enum Seed {
         Pack(icon: "✨", name: "Other Income", color: 0x8E8E93, subs: []),
     ]
 
+    static let peopleGroups: [(name: String, symbol: String, paysBack: Bool, isCompany: Bool)] = [
+        ("Company", "briefcase.fill", true, true),
+        ("Friends", "person.2.fill", true, false),
+        ("Family", "house.fill", false, false),
+    ]
+
+    static let tagGroups: [(name: String, symbol: String)] = [
+        ("Trips", "airplane"),
+        ("Events", "party.popper.fill"),
+        ("Projects", "folder.fill"),
+    ]
+
     static let banks = ["HDFC", "SBI", "ICICI", "Axis", "Kotak", "Bank of Baroda", "PNB", "Yes Bank", "IDFC First", "IndusInd", "Canara", "Union Bank"]
 }

@@ -1,8 +1,18 @@
 import Foundation
 import SwiftData
 
+/// Who a debit was paid for, as chosen on the Add screen.
+enum PaidFor: Equatable {
+    /// All mine.
+    case me
+    /// One person or company: the whole amount, as "pays me back" or "my treat".
+    case person(UUID)
+    /// Shared between several people (and usually me).
+    case split
+}
+
 /// All state of one Quick Add form. The view never does money math itself:
-/// totals and shares come from `Ledger`, rules from `Validation`.
+/// shares come from `Ledger`, rules from `Validation`.
 @Observable
 final class QuickAddModel {
     var calc = Calculator()
@@ -13,13 +23,17 @@ final class QuickAddModel {
     var accountId: UUID?
     var toAccountId: UUID?
     var note = ""
+    var tagIds: [UUID] = []
 
-    // Debit: who it was for. Always resets to Me after save.
-    var forWhom: ForWhom = .me
-    var personId: UUID?
+    // Debit: whose money it was. Always resets to Me after save.
+    var paidFor: PaidFor = .me
+    var personMode: ShareMode = .paysBack
     var splitPeople: [UUID] = []
+    var splitIncludeMe = true
     var splitCustom = false
+    /// Custom split: the amount typed for each person. My share is the rest.
     var customShares: [UUID: Paise] = [:]
+    var splitModes: [UUID: ShareMode] = [:]
 
     // Credit
     var creditType: CreditType = .income
@@ -30,7 +44,12 @@ final class QuickAddModel {
     private let defaults = UserDefaults.standard
 
     init(editing: Entry? = nil) {
-        if let e = editing { load(e) } else { restoreLastUsed() }
+        if let e = editing {
+            load(e)
+        } else {
+            restoreLastUsed()
+            tagIds = ActiveTags.ids
+        }
     }
 
     var isEditing: Bool { editing != nil }
@@ -41,31 +60,63 @@ final class QuickAddModel {
             switch kind {
             case .debit: debitCategoryId
             case .credit: creditType == .income ? creditCategoryId : nil
-            case .transfer: nil
+            case .transfer, .writeOff: nil
             }
         }
         set {
             switch kind {
             case .debit: debitCategoryId = newValue
             case .credit: creditCategoryId = newValue
-            case .transfer: break
+            case .transfer, .writeOff: break
             }
         }
     }
 
-    // MARK: Split shares
+    // MARK: Paid for
 
-    /// Shares for a split: me first, then each person.
+    func chooseMe() {
+        paidFor = .me
+    }
+
+    func choose(person: UUID, mode: ShareMode) {
+        paidFor = .person(person)
+        personMode = mode
+    }
+
+    func setSplit(people: [UUID], includeMe: Bool, custom: Bool, amounts: [UUID: Paise], modes: [UUID: ShareMode]) {
+        paidFor = .split
+        splitPeople = people
+        splitIncludeMe = includeMe
+        splitCustom = custom
+        customShares = amounts
+        splitModes = modes
+    }
+
+    /// Whose money each part was. Always adds up to `amount` when valid.
     var shares: [LedgerShare] {
-        guard forWhom == .split, !splitPeople.isEmpty else { return [] }
-        if splitCustom {
-            let others = splitPeople.map { LedgerShare(personId: $0, amount: customShares[$0] ?? 0) }
-            let mine = amount - others.reduce(0) { $0 + $1.amount }
-            return [LedgerShare(personId: nil, amount: mine)] + others
+        switch paidFor {
+        case .me:
+            return [LedgerShare(personId: nil, amount: amount, mode: .mine)]
+        case .person(let id):
+            return [LedgerShare(personId: id, amount: amount, mode: personMode)]
+        case .split:
+            return QuickAddModel.splitShares(total: amount, people: splitPeople, includeMe: splitIncludeMe,
+                                             custom: splitCustom, amounts: customShares, modes: splitModes)
         }
-        let parts = Ledger.equalShares(total: amount, count: splitPeople.count + 1)
-        return [LedgerShare(personId: nil, amount: parts[0])]
-            + zip(splitPeople, parts.dropFirst()).map { LedgerShare(personId: $0, amount: $1) }
+    }
+
+    /// Shares for a split. Custom: each person's typed amount, and I get the rest
+    /// (when I'm included). Equal: the total divided evenly.
+    static func splitShares(total: Paise, people: [UUID], includeMe: Bool, custom: Bool,
+                            amounts: [UUID: Paise], modes: [UUID: ShareMode]) -> [LedgerShare] {
+        let mode: (UUID) -> ShareMode = { modes[$0] ?? .paysBack }
+        guard custom else {
+            return Ledger.equalSplit(total: total, people: people, includeMe: includeMe, mode: mode)
+        }
+        let others = people.map { LedgerShare(personId: $0, amount: amounts[$0] ?? 0, mode: mode($0)) }
+        guard includeMe else { return others }
+        let mine = total - others.reduce(0) { $0 + $1.amount }
+        return [LedgerShare(personId: nil, amount: mine, mode: .mine)] + others
     }
 
     // MARK: Building + validating
@@ -73,28 +124,27 @@ final class QuickAddModel {
     func ledgerEntry() -> LedgerEntry? {
         guard let accountId else { return nil }
         var e = LedgerEntry(id: editing?.id ?? UUID(), kind: kind, amount: amount, date: date, accountId: accountId)
+        e.tagIds = kind == .transfer ? [] : tagIds
         switch kind {
         case .debit:
             e.categoryId = debitCategoryId
-            e.forWhom = forWhom
-            switch forWhom {
-            case .me: break
-            case .person, .company, .lent: e.personId = personId
-            case .split: e.shares = shares
-            }
+            e.shares = shares
         case .credit:
             e.creditType = creditType
             if creditType == .income { e.categoryId = creditCategoryId }
             else { e.personId = repaymentPersonId }
         case .transfer:
             e.toAccountId = toAccountId
+        case .writeOff:
+            break
         }
         return e
     }
 
-    func validate(personKind: (UUID) -> PersonKind?) -> ValidationError? {
+    func validate() -> ValidationError? {
         guard let e = ledgerEntry() else { return .missingTransferTarget }
-        return Validation.validate(e, personKind: personKind)
+        if kind == .debit, paidFor == .split, splitPeople.isEmpty { return .splitNeedsPeople }
+        return Validation.validate(e)
     }
 
     /// Inserts or updates the entry. Returns the saved entry.
@@ -116,13 +166,14 @@ final class QuickAddModel {
         }
         entry.toAccountId = e.toAccountId
         entry.categoryId = e.categoryId
-        entry.forWhom = e.forWhom
+        entry.forRaw = nil
         entry.creditType = e.creditType
         entry.personId = e.personId
+        entry.tagIds = e.tagIds
         entry.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         entry.updatedAt = .now
         for s in e.shares {
-            let share = Share(personId: s.personId, amount: s.amount)
+            let share = Share(personId: s.personId, amount: s.amount, mode: s.mode)
             context.insert(share)
             share.entry = entry
         }
@@ -136,19 +187,22 @@ final class QuickAddModel {
         return entry
     }
 
-    /// After Save: amount and note clear, date → today, For → Me.
-    /// Category and account stay last-used.
+    /// After Save: amount and note clear, date → today, Paid for → Me, tags → the
+    /// active tags. Category and account stay last-used.
     func resetAfterSave() {
         calc = Calculator()
         note = ""
         date = .now
-        forWhom = .me
-        personId = nil
+        paidFor = .me
+        personMode = .paysBack
         splitPeople = []
+        splitIncludeMe = true
         splitCustom = false
         customShares = [:]
+        splitModes = [:]
         creditType = .income
         repaymentPersonId = nil
+        tagIds = ActiveTags.ids
     }
 
     // MARK: Last used
@@ -183,25 +237,50 @@ final class QuickAddModel {
         accountId = e.accountId
         toAccountId = e.toAccountId
         note = e.note
+        tagIds = e.tagIds
         switch e.kind {
         case .debit:
             debitCategoryId = e.categoryId
-            forWhom = e.forWhom ?? .me
-            personId = e.personId
-            if forWhom == .split {
-                let others = e.shares.filter { $0.personId != nil }
-                splitPeople = others.compactMap(\.personId)
-                customShares = Dictionary(others.compactMap { s in s.personId.map { ($0, s.amount) } },
-                                          uniquingKeysWith: { a, _ in a })
-                let equal = Ledger.equalShares(total: e.amount, count: others.count + 1)
-                splitCustom = Array(equal.dropFirst()) != others.map(\.amount)
+            let shares = e.ledgerShares
+            let others = shares.filter { $0.personId != nil }
+            if others.isEmpty {
+                paidFor = .me
+            } else if shares.count == 1, let s = others.first, let id = s.personId {
+                paidFor = .person(id)
+                personMode = s.mode
+            } else {
+                let people = others.compactMap(\.personId)
+                let includeMe = shares.contains { $0.personId == nil }
+                let modes = Dictionary(others.compactMap { s in s.personId.map { ($0, s.mode) } }, uniquingKeysWith: { a, _ in a })
+                let amounts = Dictionary(others.compactMap { s in s.personId.map { ($0, s.amount) } }, uniquingKeysWith: { a, _ in a })
+                let equal = Ledger.equalSplit(total: e.amount, people: people, includeMe: includeMe) { modes[$0] ?? .paysBack }
+                setSplit(people: people, includeMe: includeMe, custom: equal != shares,
+                         amounts: amounts, modes: modes)
             }
         case .credit:
             creditType = e.creditType ?? .income
             creditCategoryId = e.categoryId
             repaymentPersonId = e.personId
-        case .transfer:
+        case .transfer, .writeOff:
             break
         }
+    }
+}
+
+/// Tags switched on "active" (e.g. #Goa during a trip) are added to every new entry.
+enum ActiveTags {
+    private static let key = "activeTagIds"
+
+    static var ids: [UUID] {
+        get { (UserDefaults.standard.string(forKey: key) ?? "").split(separator: ",").compactMap { UUID(uuidString: String($0)) } }
+        set { UserDefaults.standard.set(newValue.map(\.uuidString).joined(separator: ","), forKey: key) }
+    }
+
+    static func isActive(_ id: UUID) -> Bool { ids.contains(id) }
+
+    static func toggle(_ id: UUID) {
+        var all = ids
+        if let i = all.firstIndex(of: id) { all.remove(at: i) } else { all.append(id) }
+        ids = all
     }
 }

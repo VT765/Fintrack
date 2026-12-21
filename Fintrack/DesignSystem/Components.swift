@@ -218,11 +218,16 @@ struct Lookup {
     var accounts: [UUID: Account] = [:]
     var categories: [UUID: Category] = [:]
     var people: [UUID: Person] = [:]
+    var groups: [UUID: PeopleGroup] = [:]
+    var tags: [UUID: Tag] = [:]
 
-    init(accounts: [Account], categories: [Category], people: [Person]) {
+    init(accounts: [Account], categories: [Category], people: [Person],
+         groups: [PeopleGroup] = [], tags: [Tag] = []) {
         self.accounts = Dictionary(accounts.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         self.categories = Dictionary(categories.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         self.people = Dictionary(people.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        self.groups = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        self.tags = Dictionary(tags.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
     }
 
     /// The top-level category for a (sub)category id.
@@ -232,10 +237,24 @@ struct Lookup {
         return c
     }
 
+    /// Whether paying for this person normally comes back: their own setting,
+    /// else their group's default, else yes.
+    func defaultMode(for personId: UUID) -> ShareMode {
+        guard let p = people[personId] else { return .paysBack }
+        let paysBack = p.paysBackOverride ?? p.groupId.flatMap { groups[$0]?.paysBackByDefault } ?? true
+        return paysBack ? .paysBack : .treat
+    }
+
+    func tagNames(_ ids: [UUID]) -> [String] {
+        ids.compactMap { tags[$0]?.name }.map { "#\($0)" }
+    }
+
     func title(for entry: Entry) -> String {
         switch entry.kind {
         case .transfer:
             return "Transfer"
+        case .writeOff:
+            return "Written off"
         case .credit where entry.creditType == .repayment:
             return "Received back"
         default:
@@ -244,6 +263,7 @@ struct Lookup {
         }
     }
 
+    /// A short label for who the entry was for (or where money came from).
     func tag(for entry: Entry) -> (String, Color)? {
         switch entry.kind {
         case .transfer:
@@ -255,15 +275,18 @@ struct Lookup {
                 return ("From \(p.name)", Theme.green)
             }
             return nil
+        case .writeOff:
+            let name = entry.personId.flatMap { people[$0]?.name } ?? ""
+            return ("Closed · \(name)", Theme.textSecondary)
         case .debit:
-            let name = entry.personId.flatMap { people[$0]?.name }
-            switch entry.forWhom {
-            case .person?: return ("For \(name ?? "someone")", Theme.lilac)
-            case .company?: return (name ?? "Company", Theme.blue)
-            case .lent?: return ("Lent · \(name ?? "")", Theme.orange)
-            case .split?: return ("Split \(entry.shares.count)", Theme.orange)
-            default: return nil
+            let others = entry.shares.filter { $0.personId != nil }
+            guard !others.isEmpty else { return nil }
+            if entry.shares.count == 1, let s = others.first, let pid = s.personId {
+                let name = people[pid]?.name ?? "Someone"
+                return s.mode == .treat ? ("For \(name)", Theme.color(for: .treat))
+                                        : ("\(name) · pays back", Theme.color(for: .paysBack))
             }
+            return ("Split \(entry.shares.count)", Theme.color(for: .paysBack))
         }
     }
 }
