@@ -14,7 +14,7 @@ enum AccountKind: String, Codable, CaseIterable, Sendable {
 
     var symbol: String {
         switch self {
-        case .cash: "banknote"
+        case .cash: "wallet.bifold"
         case .bank: "building.columns"
         case .upi: "iphone.gen3"
         }

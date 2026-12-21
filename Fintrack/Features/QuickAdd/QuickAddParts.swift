@@ -207,33 +207,49 @@ struct TransferPicker: View {
     }
 }
 
-// MARK: - Meta chips
+// MARK: - Meta bar (date · account · note)
 
-struct MetaChipLabel: View {
+/// One segment of the full-width meta bar: icon and title, centred.
+struct MetaSegment: View {
     let symbol: String
     let title: String
+    var dimmed = false
+
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol).font(.caption.weight(.bold)).foregroundStyle(Theme.accent)
-            Text(title).font(.footnote.weight(.semibold)).lineLimit(1).foregroundStyle(Theme.textPrimary)
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(dimmed ? Theme.textSecondary : Theme.textPrimary)
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(dimmed ? Theme.textSecondary : Theme.textPrimary)
+                .lineLimit(1)
         }
-        .padding(.horizontal, 12)
-        .frame(height: 34)
-        .background(Theme.surface, in: Capsule())
-        .overlay(Capsule().strokeBorder(Theme.separator))
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity)
+        .frame(height: 44)
+        .contentShape(Rectangle())
     }
 }
 
-struct MetaChip: View {
-    let symbol: String
-    let title: String
-    let action: () -> Void
+/// A full-width bar split into equal, centred segments with thin dividers.
+struct MetaBar<Content: View>: View {
+    @ViewBuilder var content: Content
+
     var body: some View {
-        Button {
-            Haptics.select()
-            action()
-        } label: { MetaChipLabel(symbol: symbol, title: title) }
-            .buttonStyle(PressableStyle())
+        HStack(spacing: 0) {
+            Group(subviews: content) { subviews in
+                ForEach(Array(subviews.enumerated()), id: \.offset) { i, sub in
+                    if i > 0 {
+                        Rectangle().fill(Theme.separator).frame(width: 1, height: 22)
+                    }
+                    sub
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.separator))
     }
 }
 
@@ -306,11 +322,14 @@ struct ForSelector: View {
 
 // MARK: - Keypad
 
+/// The original number pad. The operators (÷ × − + % AC) live in a row that
+/// slides in only when the calculator button is on.
 struct Keypad: View {
     let saveTitle: String
     let saveSubtitle: String
     let saveTint: Color
     let canSave: Bool
+    let showOperators: Bool
     let onKey: (Calculator.Key) -> Void
     let onSave: () -> Void
 
@@ -318,16 +337,19 @@ struct Keypad: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                opKey("AC", .clear, tint: Theme.red)
-                opKey("%", .percent)
-                opKey("÷", .op(.divide))
-                opKey("×", .op(.multiply))
-                opKey("−", .op(.subtract))
-                opKey("+", .op(.add))
+            if showOperators {
+                HStack(spacing: 8) {
+                    opKey("÷", .op(.divide), label: "Divide")
+                    opKey("×", .op(.multiply), label: "Multiply")
+                    opKey("−", .op(.subtract), label: "Minus")
+                    opKey("+", .op(.add), label: "Plus")
+                    opKey("%", .percent, label: "Percent")
+                    opKey("AC", .clear, tint: Theme.red, label: "Clear")
+                }
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
             Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                GridRow { digit(7); digit(8); digit(9); key(Image(systemName: "delete.left"), .backspace, label: "Delete") }
+                GridRow { digit(7); digit(8); digit(9); backspaceKey }
                 GridRow { digit(4); digit(5); digit(6); key(Text("00"), .doubleZero, label: "Double zero") }
                 GridRow { digit(1); digit(2); digit(3); key(Text("."), .dot, label: "Decimal point") }
                 GridRow {
@@ -336,36 +358,52 @@ struct Keypad: View {
                 }
             }
         }
+        .animation(Theme.Motion.spring, value: showOperators)
     }
 
     private func digit(_ n: Int) -> some View {
         key(Text("\(n)"), .digit(n), label: "\(n)")
     }
 
-    private func key<L: View>(_ content: L, _ k: Calculator.Key, label: String) -> some View {
-        Button { onKey(k) } label: {
-            content
-                .font(Theme.Font.amount(26, weight: .medium))
-                .foregroundStyle(Theme.textPrimary)
-                .frame(maxWidth: .infinity)
-                .frame(height: keyHeight)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        }
-        .buttonStyle(KeyStyle())
-        .accessibilityLabel(label)
+    private func keyFace<L: View>(_ content: L) -> some View {
+        content
+            .font(Theme.Font.amount(26, weight: .medium))
+            .foregroundStyle(Theme.textPrimary)
+            .frame(maxWidth: .infinity)
+            .frame(height: keyHeight)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
-    private func opKey(_ title: String, _ k: Calculator.Key, tint: Color = Theme.accent) -> some View {
+    private func key<L: View>(_ content: L, _ k: Calculator.Key, label: String) -> some View {
+        Button { onKey(k) } label: { keyFace(content) }
+            .buttonStyle(KeyStyle())
+            .accessibilityLabel(label)
+    }
+
+    /// ⌫ deletes one character; holding it clears everything.
+    private var backspaceKey: some View {
+        Button { onKey(.backspace) } label: { keyFace(Image(systemName: "delete.left")) }
+            .buttonStyle(KeyStyle())
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
+                Haptics.warning()
+                onKey(.clear)
+            })
+            .accessibilityLabel("Delete")
+            .accessibilityHint("Hold to clear")
+            .accessibilityAction(named: "Clear") { onKey(.clear) }
+    }
+
+    private func opKey(_ title: String, _ k: Calculator.Key, tint: Color = Theme.textPrimary, label: String) -> some View {
         Button { onKey(k) } label: {
             Text(title)
                 .font(.system(size: 18, weight: .semibold, design: .rounded))
                 .foregroundStyle(tint)
                 .frame(maxWidth: .infinity)
                 .frame(height: 38)
-                .background(Theme.elevated.opacity(0.7), in: Capsule())
+                .background(Theme.elevated, in: Capsule())
         }
         .buttonStyle(KeyStyle())
-        .accessibilityLabel(title == "AC" ? "Clear" : title)
+        .accessibilityLabel(label)
     }
 
     private var saveKey: some View {
@@ -383,6 +421,28 @@ struct Keypad: View {
         .buttonStyle(KeyStyle(scale: 0.95))
         .accessibilityLabel("\(saveTitle), \(saveSubtitle)")
         .accessibilityIdentifier("saveButton")
+    }
+}
+
+/// Round button beside the amount that shows or hides the operator row.
+struct CalculatorToggle: View {
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Button {
+            Haptics.select()
+            isOn.toggle()
+        } label: {
+            Image(systemName: "plus.forwardslash.minus")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(isOn ? Color.black : Theme.textPrimary)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(isOn ? Color.white : Theme.elevated))
+                .contentTransition(.symbolEffect(.replace))
+        }
+        .buttonStyle(KeyStyle(scale: 0.9))
+        .accessibilityLabel("Calculator")
+        .accessibilityValue(isOn ? "On" : "Off")
     }
 }
 

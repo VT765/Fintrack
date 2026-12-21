@@ -24,6 +24,7 @@ struct QuickAddScreen: View {
     @State private var shake: CGFloat = 0
     @State private var flying: String?
     @State private var flyProgress: CGFloat = 0
+    @State private var showOperators = false
     @Namespace private var ns
 
     init(editing: Entry? = nil, onSaved: @escaping () -> Void) {
@@ -71,12 +72,12 @@ struct QuickAddScreen: View {
                 creditTypeRow.transition(.opacity)
             }
             Keypad(saveTitle: saveTitle, saveSubtitle: saveSubtitle, saveTint: saveTint,
-                   canSave: model.amount > 0, onKey: press, onSave: save)
+                   canSave: model.amount > 0, showOperators: showOperators, onKey: press, onSave: save)
                 .modifier(Shake(amount: shake))
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
-        .padding(.bottom, 10)
+        .padding(.bottom, 26)
         .background(Theme.background)
         .animation(Theme.Motion.spring, value: model.kind)
         .animation(Theme.Motion.spring, value: model.creditType)
@@ -174,6 +175,10 @@ struct QuickAddScreen: View {
         .frame(minHeight: 96)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("amountDisplay")
+        .padding(.horizontal, 48)
+        .overlay(alignment: .trailing) {
+            CalculatorToggle(isOn: $showOperators)
+        }
     }
 
     private var bigAmount: String {
@@ -206,11 +211,20 @@ struct QuickAddScreen: View {
         }
     }
 
-    // MARK: Meta row (date · account · note)
+    // MARK: Meta bar (date · account · note)
 
     private var metaRow: some View {
-        HStack(spacing: 8) {
-            MetaChip(symbol: "calendar", title: model.date.dayTitle) { showDate = true }
+        let account = model.accountId.flatMap { lookup.accounts[$0] }
+        return MetaBar {
+            Button {
+                Haptics.select()
+                showDate = true
+            } label: {
+                MetaSegment(symbol: "calendar.badge.clock", title: model.date.dayTitle)
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel("Date, \(model.date.dayTitle)")
+
             if model.kind != .transfer {
                 Menu {
                     ForEach(accounts) { a in
@@ -219,18 +233,24 @@ struct QuickAddScreen: View {
                         }
                     }
                 } label: {
-                    MetaChipLabel(symbol: lookup.accounts[model.accountId ?? UUID()]?.kind.symbol ?? "creditcard",
-                                  title: lookup.accounts[model.accountId ?? UUID()]?.name ?? "Account")
+                    MetaSegment(symbol: account?.kind.symbol ?? "creditcard", title: account?.name ?? "Account")
                 }
                 .simultaneousGesture(TapGesture().onEnded { Haptics.select() })
+                .accessibilityLabel("Account, \(account?.name ?? "none")")
             }
-            MetaChip(symbol: model.note.isEmpty ? "plus" : "text.alignleft",
-                     title: model.note.isEmpty ? "Note" : model.note) {
+
+            Button {
+                Haptics.select()
                 noteDraft = model.note
                 showNote = true
+            } label: {
+                MetaSegment(symbol: model.note.isEmpty ? "square.and.pencil" : "note.text",
+                            title: model.note.isEmpty ? "Note" : model.note,
+                            dimmed: model.note.isEmpty)
             }
+            .buttonStyle(PressableStyle())
+            .accessibilityLabel(model.note.isEmpty ? "Add note" : "Note, \(model.note)")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var creditTypeRow: some View {
@@ -353,7 +373,10 @@ struct QuickAddScreen: View {
             flying = nil
         }
 
-        withAnimation(Theme.Motion.spring) { model.resetAfterSave() }
+        withAnimation(Theme.Motion.spring) {
+            model.resetAfterSave()
+            showOperators = false
+        }
         toasts.show("Saved \(text)", actionTitle: "Undo") {
             context.delete(saved)
             try? context.save()
