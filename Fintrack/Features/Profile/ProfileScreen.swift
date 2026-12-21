@@ -71,30 +71,9 @@ struct ProfileScreen: View {
     }
 
     private var header: some View {
-        HStack(spacing: 16) {
-            PhotosPicker(selection: $photoItem, matching: .images) {
-                ZStack(alignment: .bottomTrailing) {
-                    Group {
-                        if let photoData, let img = UIImage(data: photoData) {
-                            Image(uiImage: img).resizable().scaledToFill()
-                        } else {
-                            Text(initials)
-                                .font(.system(size: 28, weight: .bold, design: .rounded))
-                                .foregroundStyle(.black)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .background(Theme.brandGradient)
-                        }
-                    }
-                    .frame(width: 76, height: 76)
-                    .clipShape(Circle())
-                    Image(systemName: "camera.fill")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.black)
-                        .frame(width: 26, height: 26)
-                        .background(Theme.coin, in: Circle())
-                        .overlay(Circle().strokeBorder(Theme.background, lineWidth: 3))
-                }
-            }
+        let photo = ProfilePhoto(photoData: photoData, initials: initials)
+        return HStack(spacing: 16) {
+            PhotosPicker(selection: $photoItem, matching: .images) { photo }
             .accessibilityLabel("Change photo")
             Button { editingName = true } label: {
                 VStack(alignment: .leading, spacing: 4) {
@@ -157,6 +136,37 @@ struct AccountCard: View {
         case .cash: Theme.green
         case .bank: Theme.blue
         case .upi: Theme.orange
+        }
+    }
+}
+
+/// The round profile photo (or initials) with a camera badge. Its own view so the
+/// photo picker's label closure only captures plain values.
+private struct ProfilePhoto: View {
+    let photoData: Data?
+    let initials: String
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Group {
+                if let photoData, let img = UIImage(data: photoData) {
+                    Image(uiImage: img).resizable().scaledToFill()
+                } else {
+                    Text(initials)
+                        .font(.system(size: 28, weight: .bold, design: .rounded))
+                        .foregroundStyle(.black)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Theme.brandGradient)
+                }
+            }
+            .frame(width: 76, height: 76)
+            .clipShape(Circle())
+            Image(systemName: "camera.fill")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.black)
+                .frame(width: 26, height: 26)
+                .background(Theme.coin, in: Circle())
+                .overlay(Circle().strokeBorder(Theme.background, lineWidth: 3))
         }
     }
 }

@@ -20,6 +20,9 @@ struct SettingsScreen: View {
                 NavigationLink { PeopleSettings() } label: { Label("People & groups", systemImage: "person.2") }
                 NavigationLink { TagsSettings() } label: { Label("Tags", systemImage: "number") }
             }
+            Section("Quick entry") {
+                NavigationLink { ShortcutsSettings() } label: { Label("Siri & Back Tap", systemImage: "hand.tap") }
+            }
             Section {
                 Toggle(isOn: $privacy.animation()) { Label("Privacy mode", systemImage: "eye.slash") }
             } footer: {

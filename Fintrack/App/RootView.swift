@@ -29,6 +29,11 @@ enum AppTab: Hashable, CaseIterable {
 final class AppRouter {
     static let shared = AppRouter()
     var tab: AppTab = .add
+
+    /// Back Tap / "Open keypad" shortcut: jump straight to the Add keypad.
+    func openKeypad() {
+        tab = .add
+    }
 }
 
 struct RootView: View {
@@ -68,6 +73,7 @@ struct RootView: View {
             }
         }
         .background(Theme.background.ignoresSafeArea())
+        .task { FintrackShortcuts.updateAppShortcutParameters() }
     }
 }
 
