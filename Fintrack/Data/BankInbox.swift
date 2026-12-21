@@ -103,7 +103,9 @@ final class BankInbox {
 
     private func save() {
         guard let data = try? JSONEncoder().encode(Stored(items: items, log: log, seen: seen)) else { return }
-        try? data.write(to: url, options: [.atomic, .completeFileProtection])
+        // Readable after the first unlock, like the store: bank messages arrive
+        // while the phone is locked, and the strictest protection blocks that.
+        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     // MARK: Settings and what Fintrack has learned
