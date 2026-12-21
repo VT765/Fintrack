@@ -19,6 +19,7 @@ struct SettingsScreen: View {
                 NavigationLink { CategoriesSettings() } label: { Label("Categories", systemImage: "square.grid.2x2") }
                 NavigationLink { PeopleSettings() } label: { Label("People & groups", systemImage: "person.2") }
                 NavigationLink { TagsSettings() } label: { Label("Tags", systemImage: "number") }
+                NavigationLink { ImportScreen() } label: { Label("Import spreadsheet", systemImage: "tablecells") }
             }
             Section("Quick entry") {
                 NavigationLink { ShortcutsSettings() } label: { Label("Siri & Back Tap", systemImage: "hand.tap") }
