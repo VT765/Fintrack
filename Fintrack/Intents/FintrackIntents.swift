@@ -256,7 +256,7 @@ struct ReviewBankMessageIntent: AppIntent {
     var message: String
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Review \(\.$message) in Fintrack")
+        Summary("Add \(\.$message) to Fintrack")
     }
 
     @MainActor
