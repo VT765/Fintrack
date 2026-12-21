@@ -12,14 +12,14 @@ struct InboxBell: View {
             action()
         } label: {
             Image(systemName: count > 0 ? "bell.badge" : "bell")
-                .font(.system(size: 16, weight: .semibold))
+                .scaledFont(16, weight: .semibold)
                 .foregroundStyle(Theme.textPrimary)
-                .frame(width: 38, height: 38)
+                .scaledFrame(width: 38, height: 38)
                 .background(Theme.elevated, in: Circle())
                 .overlay(alignment: .topTrailing) {
                     if count > 0 {
                         Text(count > 9 ? "9+" : "\(count)")
-                            .font(.system(size: 10, weight: .heavy))
+                            .scaledFont(10, weight: .heavy)
                             .foregroundStyle(.black)
                             .padding(.horizontal, 4)
                             .frame(minWidth: 17, minHeight: 17)
@@ -112,24 +112,24 @@ struct BankReviewSheet: View {
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 6) {
-                Image(systemName: "building.columns").font(.caption.weight(.bold))
-                Text(sourceLine(m)).font(.caption.weight(.semibold))
+                Image(systemName: "building.columns").scaledFont(12, weight: .bold)
+                Text(sourceLine(m)).scaledFont(12, weight: .semibold)
                 Spacer()
                 Text(m.receivedAt, format: .dateTime.day().month(.abbreviated).hour().minute())
-                    .font(.caption)
+                    .scaledFont(12)
             }
             .foregroundStyle(Theme.textSecondary)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text((m.isCredit ? "+" : "−") + Money.format(m.amount))
-                    .font(Theme.Font.amount(34, weight: .bold))
+                    .scaledFont(34, weight: .bold, design: .rounded)
                     .foregroundStyle(m.isCredit ? Theme.green : Theme.textPrimary)
-                Text(partyLine(m)).font(.subheadline.weight(.semibold))
+                Text(partyLine(m)).scaledFont(15, weight: .semibold)
             }
 
             if duplicate {
                 Label("Possible duplicate: an entry with this amount is already saved that day", systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption.weight(.semibold))
+                    .scaledFont(12, weight: .semibold)
                     .foregroundStyle(Theme.red)
             }
 
@@ -143,10 +143,10 @@ struct BankReviewSheet: View {
                 } label: {
                     HStack(spacing: 8) {
                         CategoryBadge(icon: category?.icon ?? CategoryIcon.fallback, color: category?.colorHex ?? 0x8E8E93, size: 26)
-                        Text(category?.name ?? "Category").font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                        Text(category?.name ?? "Category").scaledFont(15, weight: .semibold).lineLimit(1)
+                        Image(systemName: "chevron.up.chevron.down").scaledFont(11, weight: .bold).foregroundStyle(Theme.textTertiary)
                     }
-                    .padding(.horizontal, 10).frame(height: 40)
+                    .padding(.horizontal, 10).scaledFrame(height: 40)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
@@ -158,11 +158,11 @@ struct BankReviewSheet: View {
                     }
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: account?.kind.symbol ?? "creditcard").font(.caption.weight(.semibold))
-                        Text(account?.name ?? "Account").font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                        Image(systemName: account?.kind.symbol ?? "creditcard").scaledFont(12, weight: .semibold)
+                        Text(account?.name ?? "Account").scaledFont(15, weight: .semibold).lineLimit(1)
+                        Image(systemName: "chevron.up.chevron.down").scaledFont(11, weight: .bold).foregroundStyle(Theme.textTertiary)
                     }
-                    .padding(.horizontal, 10).frame(height: 40)
+                    .padding(.horizontal, 10).scaledFrame(height: 40)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
@@ -170,7 +170,7 @@ struct BankReviewSheet: View {
             .foregroundStyle(Theme.textPrimary)
 
             Text(m.text)
-                .font(.caption).foregroundStyle(Theme.textTertiary)
+                .scaledFont(12).foregroundStyle(Theme.textTertiary)
                 .lineLimit(3)
 
             HStack(spacing: 8) {
@@ -193,8 +193,8 @@ struct BankReviewSheet: View {
 
     private func cardButton(_ title: String, filled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.subheadline.weight(.bold))
-                .frame(maxWidth: .infinity).frame(height: 44)
+            Text(title).scaledFont(15, weight: .bold)
+                .frame(maxWidth: .infinity).scaledFrame(height: 44)
                 .background(filled ? Color.white : Theme.elevated, in: Capsule())
                 .foregroundStyle(filled ? Color.black : Theme.textPrimary)
         }
@@ -203,15 +203,15 @@ struct BankReviewSheet: View {
 
     private var empty: some View {
         VStack(spacing: 14) {
-            Image(systemName: "bell").font(.system(size: 34, weight: .light)).foregroundStyle(Theme.textSecondary)
-            Text("Nothing to review").font(.headline)
+            Image(systemName: "bell").scaledFont(34, weight: .light).foregroundStyle(Theme.textSecondary)
+            Text("Nothing to review").scaledFont(17, weight: .semibold)
             Text("Bank SMS and emails show up here as cards, ready to add in one tap. Set it up once with a Shortcuts automation, or copy a bank message and tap paste.")
-                .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                .scaledFont(15).foregroundStyle(Theme.textSecondary)
                 .multilineTextAlignment(.center)
             NavigationLink { BankSettings() } label: {
                 Label("Set up bank SMS & email", systemImage: "bolt.badge.automatic")
-                    .font(.subheadline.weight(.bold))
-                    .padding(.horizontal, 16).frame(height: 40)
+                    .scaledFont(15, weight: .bold)
+                    .padding(.horizontal, 16).scaledFrame(height: 40)
                     .background(Theme.elevated, in: Capsule())
             }
             .foregroundStyle(Theme.textPrimary)

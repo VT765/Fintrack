@@ -9,10 +9,10 @@ struct CategoryGlyph: View {
     var body: some View {
         if CategoryIcon.isSymbol(icon) {
             Image(systemName: icon)
-                .font(.system(size: size, weight: .medium))
+                .scaledFont(size, weight: .medium)
                 .foregroundStyle(tint)
         } else {
-            Text(icon.isEmpty ? "•" : icon).font(.system(size: size))
+            Text(icon.isEmpty ? "•" : icon).scaledFont(size)
         }
     }
 }

@@ -26,13 +26,13 @@ struct ImportScreen: View {
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Image(systemName: "tablecells")
-                        .font(.system(size: 28, weight: .semibold))
+                        .scaledFont(28, weight: .semibold)
                         .foregroundStyle(Theme.textPrimary)
                         .padding(.bottom, 4)
                     Text("Bring in a bank statement or your old expense sheet")
-                        .font(.headline)
+                        .scaledFont(17, weight: .semibold)
                     Text("Excel (.xlsx) or CSV. You match the columns and check every row before anything is saved.")
-                        .font(.subheadline)
+                        .scaledFont(15)
                         .foregroundStyle(Theme.textSecondary)
                 }
                 .padding(.vertical, 6)
@@ -46,9 +46,9 @@ struct ImportScreen: View {
                     ForEach(pastImports) { past in
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(past.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                Text(past.name).scaledFont(15, weight: .semibold).lineLimit(1)
                                 Text("\(past.count) entries · \(past.range)")
-                                    .font(.caption).foregroundStyle(Theme.textSecondary)
+                                    .scaledFont(12).foregroundStyle(Theme.textSecondary)
                             }
                             Spacer()
                             Button("Undo") { confirmUndo = past }
@@ -110,8 +110,8 @@ struct ImportScreen: View {
                 .frame(width: 22)
                 .foregroundStyle(Theme.textSecondary)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.subheadline.weight(.semibold))
-                Text(detail).font(.caption).foregroundStyle(Theme.textSecondary)
+                Text(title).scaledFont(15, weight: .semibold)
+                Text(detail).scaledFont(12).foregroundStyle(Theme.textSecondary)
             }
         }
         .accessibilityElement(children: .combine)
@@ -198,7 +198,7 @@ struct ImportReviewView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Headings on row \(session.headerRow + 1)")
                         Text(session.header.map(\.text).filter { !$0.isEmpty }.prefix(4).joined(separator: " · "))
-                            .font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                            .scaledFont(12).foregroundStyle(Theme.textSecondary).lineLimit(1)
                     }
                 }
             }
@@ -246,7 +246,7 @@ struct ImportReviewView: View {
                         DisclosureGroup(isExpanded: $showSkipped) {
                             ForEach(session.skipped) { s in
                                 Text("Row \(s.row) · \(s.reason)")
-                                    .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                                    .scaledFont(15).foregroundStyle(Theme.textSecondary)
                             }
                         } label: {
                             Text("\(session.skipped.count) \(session.skipped.count == 1 ? "row" : "rows") can't be read")
@@ -281,17 +281,17 @@ struct ImportReviewView: View {
                     .foregroundStyle(Theme.textSecondary)
                     .frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(session.title(ofColumn: i)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(session.title(ofColumn: i)).scaledFont(15, weight: .semibold).lineLimit(1)
                     let sample = session.sample(ofColumn: i)
                     if !sample.isEmpty {
-                        Text(sample).font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                        Text(sample).scaledFont(12).foregroundStyle(Theme.textSecondary).lineLimit(1)
                     }
                 }
                 .foregroundStyle(Theme.textPrimary)
                 Spacer(minLength: 8)
                 HStack(spacing: 4) {
                     Text(current == .ignore ? "Skip" : current.title)
-                    Image(systemName: "chevron.up.chevron.down").font(.caption2)
+                    Image(systemName: "chevron.up.chevron.down").scaledFont(11)
                 }
                 .font(.subheadline.weight(current == .ignore ? .regular : .semibold))
                 .foregroundStyle(current == .ignore ? Theme.textTertiary : Theme.textPrimary)
@@ -304,14 +304,14 @@ struct ImportReviewView: View {
         Section {
             VStack(alignment: .leading, spacing: 10) {
                 Text("\(session.included.count) \(session.included.count == 1 ? "entry" : "entries") to import")
-                    .font(.title3.weight(.bold))
+                    .scaledFont(20, weight: .bold)
                 HStack(spacing: 18) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Money out").font(.caption).foregroundStyle(Theme.textSecondary)
+                        Text("Money out").scaledFont(12).foregroundStyle(Theme.textSecondary)
                         AmountText(paise: session.totalOut, size: 17)
                     }
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Money in").font(.caption).foregroundStyle(Theme.textSecondary)
+                        Text("Money in").scaledFont(12).foregroundStyle(Theme.textSecondary)
                         AmountText(paise: session.totalIn, size: 17, color: Theme.credit)
                     }
                 }
@@ -323,7 +323,7 @@ struct ImportReviewView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Include \(session.duplicates) already saved")
                         Text("Same day, amount and note as an entry you have.")
-                            .font(.caption).foregroundStyle(Theme.textSecondary)
+                            .scaledFont(12).foregroundStyle(Theme.textSecondary)
                     }
                 }
             }
@@ -360,7 +360,7 @@ struct ImportReviewView: View {
             onDone(result.batch, result.count)
         } label: {
             Text(count > 0 ? "Import \(count) \(count == 1 ? "entry" : "entries")" : "Nothing to import")
-                .font(.headline)
+                .scaledFont(17, weight: .semibold)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
                 .foregroundStyle(enabled ? Color.black : Theme.textTertiary)
@@ -386,7 +386,7 @@ private struct DraftRow: View {
         let category = draft.categoryId.flatMap { lookup.categories[$0] }
         HStack(spacing: 12) {
             Image(systemName: draft.include ? "checkmark.circle.fill" : "circle")
-                .font(.title3)
+                .scaledFont(20)
                 .foregroundStyle(draft.include ? Theme.accent : Theme.textTertiary)
             Menu {
                 Section("Category") {
@@ -401,7 +401,7 @@ private struct DraftRow: View {
                 CategoryBadge(icon: category?.icon ?? CategoryIcon.fallback, color: category?.colorHex ?? 0x8E8E93, size: 36)
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "chevron.down.circle.fill")
-                            .font(.system(size: 12))
+                            .scaledFont(12)
                             .foregroundStyle(Theme.textSecondary, Theme.background)
                             .offset(x: 3, y: 3)
                     }
@@ -409,10 +409,10 @@ private struct DraftRow: View {
             .accessibilityLabel("Category: \(category?.name ?? "none"). Change")
             VStack(alignment: .leading, spacing: 2) {
                 Text(draft.note.isEmpty ? (category?.name ?? "Entry") : draft.note)
-                    .font(.subheadline.weight(.semibold))
+                    .scaledFont(15, weight: .semibold)
                     .lineLimit(1)
                 Text(detail(category))
-                    .font(.caption)
+                    .scaledFont(12)
                     .foregroundStyle(draft.isDuplicate ? Theme.textPrimary : Theme.textSecondary)
                     .lineLimit(1)
             }

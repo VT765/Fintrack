@@ -20,18 +20,21 @@ struct PaidForRow: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         chip(on: paidFor == .me, tint: .white, action: onMe) {
-                            Image(systemName: "person.fill").font(.system(size: 10, weight: .bold))
+                            Image(systemName: "person.fill").scaledFont(10, weight: .bold)
                             Text("Me")
                         }
                         .accessibilityLabel("Paid for me")
                         ForEach(recent) { p in
                             let on = paidFor == .person(p.id)
                             chip(on: on, tint: Theme.color(for: personMode), action: { onPerson(p) }) {
-                                if p.kind == .company { Image(systemName: "briefcase.fill").font(.system(size: 10, weight: .bold)) }
+                                if p.kind == .company { Image(systemName: "briefcase.fill").scaledFont(10, weight: .bold) }
+                                // Long names end in "…" instead of being cut off.
                                 Text(p.name)
+                                    .truncationMode(.tail)
+                                    .frame(maxWidth: on ? 84 : 104)
                                 if on {
-                                    Image(systemName: personMode.symbol).font(.system(size: 10, weight: .heavy))
-                                    Text(personMode.title).font(.system(size: 11, weight: .bold)).opacity(0.75)
+                                    Image(systemName: personMode.symbol).scaledFont(10, weight: .heavy)
+                                    Text(personMode.title).scaledFont(11, weight: .bold).opacity(0.75)
                                 }
                             }
                             .id(p.id)
@@ -42,12 +45,19 @@ struct PaidForRow: View {
                     .padding(.horizontal, 2)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                // Chips that run past the edge fade out instead of being sliced.
+                .mask {
+                    HStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 32)
+                    }
+                }
                 .onChange(of: paidFor) {
                     if case .person(let id) = paidFor { withAnimation { proxy.scrollTo(id, anchor: .center) } }
                 }
             }
             chip(on: paidFor == .split, tint: Theme.color(for: .paysBack), action: onSplit) {
-                Image(systemName: "person.3.fill").font(.system(size: 10, weight: .bold))
+                Image(systemName: "person.3.fill").scaledFont(10, weight: .bold)
                 Text(paidFor == .split ? "Split \(splitCount)" : "Split")
             }
             .accessibilityLabel(paidFor == .split ? "Split between \(splitCount)" : "Split")
@@ -56,7 +66,7 @@ struct PaidForRow: View {
             }
             .accessibilityLabel("More people")
         }
-        .frame(height: 34)
+        .scaledFrame(height: 34)
         .animation(Theme.Motion.spring, value: paidFor)
         .animation(Theme.Motion.spring, value: personMode)
     }
@@ -68,11 +78,11 @@ struct PaidForRow: View {
             action()
         } label: {
             HStack(spacing: 5) { label() }
-                .font(.system(size: 13, weight: on ? .bold : .medium))
+                .scaledFont(13, weight: on ? .bold : .medium)
                 .lineLimit(1)
                 .foregroundStyle(on ? Color.black : Theme.textPrimary)
                 .padding(.horizontal, 12)
-                .frame(height: 34)
+                .scaledFrame(height: 34)
                 .background(on ? tint : Theme.surface, in: Capsule())
                 .overlay(Capsule().strokeBorder(on ? .clear : Theme.separator))
                 .contentTransition(.interpolate)
@@ -150,10 +160,10 @@ struct PeoplePickerSheet: View {
                             }
                         } label: {
                             Text(activeGroups.first { $0.id == newGroupId }?.name ?? "Group")
-                                .font(.subheadline.weight(.semibold))
+                                .scaledFont(15, weight: .semibold)
                         }
                         if !newName.trimmingCharacters(in: .whitespaces).isEmpty {
-                            Button("Add", action: addNew).font(.subheadline.weight(.bold))
+                            Button("Add", action: addNew).scaledFont(15, weight: .bold)
                         }
                     }
                     .listRowBackground(Theme.elevated)
@@ -287,7 +297,7 @@ struct PeoplePickerSheet: View {
                             modes[id] = s.mode == .paysBack ? .treat : .paysBack
                         } label: {
                             Text(s.mode.title)
-                                .font(.caption.weight(.bold))
+                                .scaledFont(12, weight: .bold)
                                 .foregroundStyle(.black)
                                 .padding(.horizontal, 8).padding(.vertical, 4)
                                 .background(Theme.color(for: s.mode), in: Capsule())
@@ -301,7 +311,7 @@ struct PeoplePickerSheet: View {
                             .keyboardType(.decimalPad)
                             .multilineTextAlignment(.trailing)
                             .frame(width: 100)
-                            .font(Theme.Font.amount(17))
+                            .scaledFont(17, weight: .semibold, design: .rounded)
                     } else {
                         AmountText(paise: s.amount, size: 17, color: s.amount < 0 ? Theme.red : Theme.textPrimary)
                     }
@@ -352,7 +362,7 @@ struct RepaymentPickerSheet: View {
                 }
                 if people.isEmpty {
                     Text("No people yet. Add someone from Debit → Paid for, or in Profile → Settings.")
-                        .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                        .scaledFont(15).foregroundStyle(Theme.textSecondary)
                         .listRowBackground(Color.clear)
                 }
             }
@@ -392,9 +402,9 @@ struct Avatar: View {
         let tint = kind == .company ? Theme.blue : Theme.lilac
         Group {
             if kind == .company {
-                Image(systemName: "briefcase.fill").font(.system(size: size * 0.4, weight: .semibold))
+                Image(systemName: "briefcase.fill").scaledFont(size * 0.4, weight: .semibold)
             } else {
-                Text(initials).font(.system(size: size * 0.38, weight: .bold, design: .rounded))
+                Text(initials).scaledFont(size * 0.38, weight: .bold, design: .rounded)
             }
         }
         .foregroundStyle(tint)

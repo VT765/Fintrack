@@ -11,24 +11,24 @@ struct ShortcutsSettings: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 10) {
-                    Label("Siri", systemImage: "waveform").font(.headline)
+                    Label("Siri", systemImage: "waveform").scaledFont(17, weight: .semibold)
                     Text("Works right away — no setup. Say:")
-                        .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                        .scaledFont(15).foregroundStyle(Theme.textSecondary)
                     phrase("Hey Siri, add expense in Fintrack")
                     phrase("Hey Siri, add Food expense in Fintrack")
                     phrase("Hey Siri, open Fintrack keypad")
                     phrase("Hey Siri, add personal expense in Fintrack")
                     Text("“Add expense” asks only “How much?” and uses your last category. “Add personal expense” also asks the category, tag and note. Both save it for you with your last account; pinned tags are added too.")
-                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                        .scaledFont(13).foregroundStyle(Theme.textSecondary)
                 }
                 .padding(.vertical, 6)
             }
 
             Section {
                 VStack(alignment: .leading, spacing: 14) {
-                    Label("Back Tap", systemImage: "hand.tap").font(.headline)
+                    Label("Back Tap", systemImage: "hand.tap").scaledFont(17, weight: .semibold)
                     Text("Double-tap the back of your iPhone to add a personal expense from anywhere. It asks, one by one: Amount → Category → Tag → Note, and saves it as yours. iOS lets only you switch it on:")
-                        .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                        .scaledFont(15).foregroundStyle(Theme.textSecondary)
                     step(1, "Add the shortcut",
                          "Tap “Fintrack in Shortcuts” below. Fintrack's actions are already there — tap “Add Personal Expense” so it's in your shortcuts.")
                     step(2, "Turn on Back Tap",
@@ -65,8 +65,8 @@ struct ShortcutsSettings: View {
 
     private func phrase(_ text: String) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: "quote.opening").font(.caption).foregroundStyle(Theme.textTertiary)
-            Text(text).font(.subheadline.weight(.semibold))
+            Image(systemName: "quote.opening").scaledFont(12).foregroundStyle(Theme.textTertiary)
+            Text(text).scaledFont(15, weight: .semibold)
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -75,13 +75,13 @@ struct ShortcutsSettings: View {
     private func step(_ n: Int, _ title: String, _ detail: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Text("\(n)")
-                .font(.system(size: 14, weight: .heavy, design: .rounded))
+                .scaledFont(14, weight: .heavy, design: .rounded)
                 .foregroundStyle(.black)
                 .frame(width: 26, height: 26)
                 .background(Color.white, in: Circle())
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.subheadline.weight(.bold))
-                Text(detail).font(.footnote).foregroundStyle(Theme.textSecondary)
+                Text(title).scaledFont(15, weight: .bold)
+                Text(detail).scaledFont(13).foregroundStyle(Theme.textSecondary)
             }
         }
         .accessibilityElement(children: .combine)

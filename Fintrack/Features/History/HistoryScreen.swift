@@ -150,7 +150,7 @@ struct HistoryList: View {
                     }
                 } header: {
                     HStack {
-                        Text(group.day.dayTitle).font(.footnote.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                        Text(group.day.dayTitle).scaledFont(13, weight: .bold).foregroundStyle(Theme.textPrimary)
                         Spacer()
                         let spent = Ledger.mySpending(group.items.ledger)
                         if spent > 0 {
@@ -253,7 +253,7 @@ struct SummaryCard: View {
         VStack(spacing: 6) {
             HStack(spacing: 5) {
                 Circle().fill(tint).frame(width: 6, height: 6)
-                Text(title).font(.caption.weight(.medium)).foregroundStyle(Theme.textSecondary)
+                Text(title).scaledFont(12, weight: .medium).foregroundStyle(Theme.textSecondary)
             }
             AmountText(paise: value, size: 18, weight: .bold)
         }
@@ -270,24 +270,24 @@ struct EntryRow: View {
         HStack(spacing: 12) {
             badge(root)
             VStack(alignment: .leading, spacing: 3) {
-                Text(lookup.title(for: entry)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(lookup.title(for: entry)).scaledFont(15, weight: .semibold).lineLimit(1)
                 HStack(spacing: 6) {
                     if let (tag, color) = lookup.tag(for: entry) {
                         Text(tag)
-                            .font(.caption2.weight(.bold))
+                            .scaledFont(11, weight: .bold)
                             .foregroundStyle(color)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(color.opacity(0.14), in: Capsule())
                             .lineLimit(1)
                     }
                     Text(detail)
-                        .font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                        .scaledFont(12).foregroundStyle(Theme.textSecondary).lineLimit(1)
                 }
             }
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 3) {
                 AmountText(paise: entry.amount, sign: sign, size: 16, weight: .bold, color: amountColor)
-                Text(subline).font(.caption2).foregroundStyle(Theme.textTertiary).lineLimit(1)
+                Text(subline).scaledFont(11).foregroundStyle(Theme.textTertiary).lineLimit(1)
             }
         }
         .padding(.vertical, 4)
@@ -296,13 +296,13 @@ struct EntryRow: View {
     @ViewBuilder private func badge(_ root: Category?) -> some View {
         switch entry.kind {
         case .transfer:
-            Image(systemName: "arrow.left.arrow.right").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.blue)
+            Image(systemName: "arrow.left.arrow.right").scaledFont(16, weight: .bold).foregroundStyle(Theme.blue)
                 .frame(width: 42, height: 42).background(Theme.blue.opacity(0.15), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
         case .writeOff:
-            Image(systemName: "checkmark.seal").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.textSecondary)
+            Image(systemName: "checkmark.seal").scaledFont(16, weight: .bold).foregroundStyle(Theme.textSecondary)
                 .frame(width: 42, height: 42).background(Theme.elevated, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
         case .credit where entry.creditType == .repayment:
-            Image(systemName: "arrow.uturn.left").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.green)
+            Image(systemName: "arrow.uturn.left").scaledFont(16, weight: .bold).foregroundStyle(Theme.green)
                 .frame(width: 42, height: 42).background(Theme.green.opacity(0.15), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
         default:
             CategoryBadge(icon: root?.icon ?? CategoryIcon.fallback, color: root?.colorHex ?? 0x8E8E93, size: 42)

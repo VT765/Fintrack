@@ -133,7 +133,7 @@ struct InsightsScreen: View {
                 }
                 .frame(height: 10)
                 Text("Only “My spending” is your own cost. Treats are money you chose to spend on others; “to get back” is money others owe you for this period.")
-                    .font(.caption).foregroundStyle(Theme.textTertiary)
+                    .scaledFont(12).foregroundStyle(Theme.textTertiary)
             }
         }
     }
@@ -142,7 +142,7 @@ struct InsightsScreen: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
                 Circle().fill(tint).frame(width: 7, height: 7)
-                Text(title).font(.caption2.weight(.semibold)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                Text(title).scaledFont(11, weight: .semibold).foregroundStyle(Theme.textSecondary).lineLimit(1)
             }
             AmountText(paise: value, size: 15, weight: .bold)
                 .lineLimit(1).minimumScaleFactor(0.6)
@@ -176,7 +176,7 @@ struct InsightsScreen: View {
                             Group {
                                 if let h = highlighted { CategoryLabel(icon: h.icon, name: h.name, tint: h.color) } else { Text(scope.title) }
                             }
-                                .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                                .scaledFont(12, weight: .semibold).foregroundStyle(Theme.textSecondary)
                                 .lineLimit(1)
                             AmountText(paise: highlighted?.amount ?? total, size: 24, weight: .bold)
                         }
@@ -186,10 +186,10 @@ struct InsightsScreen: View {
                         ForEach(slices.prefix(6)) { s in
                             HStack(spacing: 10) {
                                 CategoryBadge(icon: s.icon, color: 0, size: 30, tint: s.color)
-                                Text(s.name).font(.subheadline)
+                                Text(s.name).scaledFont(15)
                                 Spacer()
                                 Text(total > 0 ? "\(Int((Double(s.amount) / Double(total) * 100).rounded()))%" : "")
-                                    .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                                    .scaledFont(12, weight: .semibold).foregroundStyle(Theme.textSecondary)
                                 AmountText(paise: s.amount, size: 15, weight: .semibold)
                                     .frame(minWidth: 80, alignment: .trailing)
                             }
@@ -266,7 +266,7 @@ struct InsightsScreen: View {
                 SectionHeader(title: "By tag", trailing: "total · my share")
                 if totals.isEmpty {
                     Text("Add #tags to entries (trips, events, projects) to see what each one cost in total and your own share of it.")
-                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                        .scaledFont(13).foregroundStyle(Theme.textSecondary)
                 } else {
                     ForEach(groups) { g in
                         tagGroup(g.name, symbol: g.symbol, tags: byGroup[g.id] ?? [], totals: totals)
@@ -280,26 +280,26 @@ struct InsightsScreen: View {
     private func tagGroup(_ name: String, symbol: String, tags: [Tag], totals: [UUID: Ledger.TagTotals]) -> some View {
         let sorted = tags.sorted { (totals[$0.id]?.moneyOut ?? 0) > (totals[$1.id]?.moneyOut ?? 0) }
         return VStack(alignment: .leading, spacing: 8) {
-            Label(name, systemImage: symbol).font(.caption.weight(.bold)).foregroundStyle(Theme.textSecondary)
+            Label(name, systemImage: symbol).scaledFont(12, weight: .bold).foregroundStyle(Theme.textSecondary)
             ForEach(sorted) { t in
                 let v = totals[t.id] ?? Ledger.TagTotals()
                 NavigationLink {
                     HistoryList(title: "#\(t.name)", fixedTagId: t.id)
                 } label: {
                     HStack(spacing: 10) {
-                        Text("#\(t.name)").font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Text("\(v.count)").font(.caption2.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                        Text("#\(t.name)").scaledFont(15, weight: .semibold).lineLimit(1)
+                        Text("\(v.count)").scaledFont(11, weight: .bold).foregroundStyle(Theme.textTertiary)
                         Spacer()
                         VStack(alignment: .trailing, spacing: 1) {
                             AmountText(paise: v.moneyOut, size: 15, weight: .bold)
                             if v.mine != v.moneyOut {
-                                Text("mine \(Money.format(v.mine))").font(.caption2).foregroundStyle(Theme.textSecondary)
+                                Text("mine \(Money.format(v.mine))").scaledFont(11).foregroundStyle(Theme.textSecondary)
                             }
                             if v.income > 0 {
-                                Text("in \(Money.format(v.income))").font(.caption2).foregroundStyle(Theme.green)
+                                Text("in \(Money.format(v.income))").scaledFont(11).foregroundStyle(Theme.green)
                             }
                         }
-                        Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                        Image(systemName: "chevron.right").scaledFont(11, weight: .bold).foregroundStyle(Theme.textTertiary)
                     }
                     .contentShape(Rectangle())
                 }
@@ -320,7 +320,7 @@ struct InsightsScreen: View {
                 SectionHeader(title: "Paid for others", trailing: "paid · still owed")
                 if rows.isEmpty {
                     Text("Nothing paid for anyone else in this period.")
-                        .font(.footnote).foregroundStyle(Theme.textSecondary)
+                        .scaledFont(13).foregroundStyle(Theme.textSecondary)
                 }
                 ForEach(rows.prefix(8), id: \.person.id) { r in
                     NavigationLink {
@@ -328,14 +328,14 @@ struct InsightsScreen: View {
                     } label: {
                         HStack(spacing: 10) {
                             Avatar(name: r.person.name, kind: r.person.kind, size: 30)
-                            Text(r.person.name).font(.subheadline.weight(.semibold)).lineLimit(1)
+                            Text(r.person.name).scaledFont(15, weight: .semibold).lineLimit(1)
                             Spacer()
                             VStack(alignment: .trailing, spacing: 1) {
                                 AmountText(paise: r.paid, size: 15, weight: .bold)
                                 Text(r.pending > 0 ? "owes \(Money.format(r.pending))" : "settled")
-                                    .font(.caption2).foregroundStyle(r.pending > 0 ? Theme.green : Theme.textTertiary)
+                                    .scaledFont(11).foregroundStyle(r.pending > 0 ? Theme.green : Theme.textTertiary)
                             }
-                            Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                            Image(systemName: "chevron.right").scaledFont(11, weight: .bold).foregroundStyle(Theme.textTertiary)
                         }
                         .contentShape(Rectangle())
                     }
@@ -366,7 +366,7 @@ struct InsightsScreen: View {
                     legend("Income", income, Theme.green)
                     Spacer()
                     VStack(alignment: .trailing, spacing: 2) {
-                        Text(net >= 0 ? "Saved" : "Overspent").font(.caption).foregroundStyle(Theme.textSecondary)
+                        Text(net >= 0 ? "Saved" : "Overspent").scaledFont(12).foregroundStyle(Theme.textSecondary)
                         AmountText(paise: abs(net), size: 17, weight: .bold, color: net >= 0 ? Theme.green : Theme.red)
                     }
                 }
@@ -378,7 +378,7 @@ struct InsightsScreen: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 5) {
                 Circle().fill(tint).frame(width: 7, height: 7)
-                Text(title).font(.caption).foregroundStyle(Theme.textSecondary)
+                Text(title).scaledFont(12).foregroundStyle(Theme.textSecondary)
             }
             AmountText(paise: value, size: 17, weight: .bold)
         }

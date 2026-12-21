@@ -112,7 +112,7 @@ struct FintrackTabBar: View {
             }
         }
         .padding(.horizontal, 6)
-        .frame(height: Self.height)
+        .scaledFrame(height: Self.height)
         .background(Theme.surface, in: Capsule())
         .overlay(Capsule().strokeBorder(Theme.separator, lineWidth: 1))
         .padding(.horizontal, 16)
@@ -127,9 +127,9 @@ struct FintrackTabBar: View {
             VStack(spacing: 3) {
                 Image(systemName: tab.symbol)
                     .symbolVariant(.none)
-                    .font(.system(size: 18, weight: on ? .semibold : .regular))
-                    .frame(height: 22)
-                Text(tab.title).font(.system(size: 10, weight: on ? .semibold : .medium))
+                    .scaledFont(18, weight: on ? .semibold : .regular)
+                    .scaledFrame(height: 22)
+                Text(tab.title).scaledFont(10, weight: on ? .semibold : .medium)
             }
             .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -147,9 +147,9 @@ struct FintrackTabBar: View {
             select(.add)
         } label: {
             Image(systemName: "plus")
-                .font(.system(size: 20, weight: .bold))
+                .scaledFont(20, weight: .bold)
                 .foregroundStyle(.black)
-                .frame(width: 44, height: 44)
+                .scaledFrame(width: 44, height: 44)
                 .background(Circle().fill(Color.white))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())

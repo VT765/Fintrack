@@ -73,7 +73,7 @@ struct PeopleSettings: View {
                 Text(p.name).foregroundStyle(Theme.textPrimary)
                 Spacer()
                 if let o = p.paysBackOverride {
-                    Text(o ? "Pays back" : "My treat").font(.caption).foregroundStyle(Theme.textSecondary)
+                    Text(o ? "Pays back" : "My treat").scaledFont(12).foregroundStyle(Theme.textSecondary)
                 }
             }
         }
@@ -165,7 +165,7 @@ struct PeopleGroupsSettings: View {
                         HStack {
                             Label(g.name, systemImage: g.symbol).foregroundStyle(Theme.textPrimary)
                             Spacer()
-                            Text(g.paysBackByDefault ? "Pays back" : "My treat").font(.caption).foregroundStyle(Theme.textSecondary)
+                            Text(g.paysBackByDefault ? "Pays back" : "My treat").scaledFont(12).foregroundStyle(Theme.textSecondary)
                         }
                     }
                 }
@@ -238,7 +238,7 @@ struct TagsSettings: View {
                     HStack {
                         Label(g.name, systemImage: g.symbol)
                         Spacer()
-                        Button("Edit") { editingGroup = g }.font(.caption.weight(.semibold)).textCase(nil)
+                        Button("Edit") { editingGroup = g }.scaledFont(12, weight: .semibold).textCase(nil)
                     }
                 }
             }
@@ -329,7 +329,7 @@ struct TagEditor: View {
                     Text("#").foregroundStyle(Theme.textSecondary)
                     TextField("Goa2025", text: $name).autocorrectionDisabled()
                 }
-                if duplicate { Text("A tag with this name already exists.").font(.footnote).foregroundStyle(Theme.red) }
+                if duplicate { Text("A tag with this name already exists.").scaledFont(13).foregroundStyle(Theme.red) }
                 Picker("Group", selection: $groupId) {
                     ForEach(groups.filter { $0.archivedAt == nil }) { g in
                         Label(g.name, systemImage: g.symbol).tag(Optional(g.id))
@@ -404,7 +404,7 @@ struct GroupEditor: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 12) {
                         ForEach(symbols, id: \.self) { s in
                             Image(systemName: s)
-                                .font(.system(size: 18, weight: .semibold))
+                                .scaledFont(18, weight: .semibold)
                                 .foregroundStyle(symbol == s ? Color.black : Theme.textPrimary)
                                 .frame(width: 42, height: 42)
                                 .background(symbol == s ? Color.white : Theme.elevated, in: Circle())
