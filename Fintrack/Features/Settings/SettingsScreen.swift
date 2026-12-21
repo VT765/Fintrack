@@ -17,7 +17,8 @@ struct SettingsScreen: View {
             Section("Data") {
                 NavigationLink { AccountsSettings() } label: { Label("Accounts", systemImage: "creditcard") }
                 NavigationLink { CategoriesSettings() } label: { Label("Categories", systemImage: "square.grid.2x2") }
-                NavigationLink { PeopleSettings() } label: { Label("People & companies", systemImage: "person.2") }
+                NavigationLink { PeopleSettings() } label: { Label("People & groups", systemImage: "person.2") }
+                NavigationLink { TagsSettings() } label: { Label("Tags", systemImage: "number") }
             }
             Section {
                 Toggle(isOn: $privacy.animation()) { Label("Privacy mode", systemImage: "eye.slash") }
@@ -30,7 +31,7 @@ struct SettingsScreen: View {
             } header: {
                 Text("Backup")
             } footer: {
-                Text("A single JSON file (fintrack-backup-v1.json) with every account, category, person and entry. Save it to Files or iCloud Drive.")
+                Text("A single JSON file (fintrack-backup-v2.json) with every account, category, person, group, tag and entry. Save it to Files or iCloud Drive. Older v1 backups still restore.")
             }
             Section {
                 HStack(spacing: 14) {
@@ -375,45 +376,6 @@ struct CategoryEditor: View {
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-        }
-    }
-}
-
-// MARK: - People
-
-struct PeopleSettings: View {
-    @Environment(\.modelContext) private var context
-    @Query(sort: \Person.name) private var people: [Person]
-    @State private var adding = false
-
-    var body: some View {
-        List {
-            ForEach(PersonKind.allCases, id: \.self) { kind in
-                let list = people.filter { $0.kind == kind && $0.archivedAt == nil }
-                Section(kind == .company ? "Companies" : "People") {
-                    if list.isEmpty { Text("None yet").foregroundStyle(Theme.textSecondary) }
-                    ForEach(list) { p in
-                        HStack(spacing: 12) {
-                            Avatar(name: p.name, kind: p.kind, size: 34)
-                            Text(p.name)
-                        }
-                        .swipeActions {
-                            Button("Archive") { p.archivedAt = .now; try? context.save() }.tint(Theme.orange)
-                        }
-                    }
-                }
-            }
-        }
-        .scrollContentBackground(.hidden)
-        .background(Theme.background)
-        .navigationTitle("People & companies")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add person")
-            }
-        }
-        .sheet(isPresented: $adding) {
-            AddPersonSheet().presentationDetents([.height(280)]).presentationBackground(Theme.surface)
         }
     }
 }

@@ -133,7 +133,8 @@ struct TagPickerSheet: View {
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel(pinned ? "Keep on, on" : "Keep on, off")
+            .accessibilityLabel(pinned ? "Unpin #\(t.name)" : "Pin #\(t.name)")
+            .accessibilityHint("A pinned tag is added to every new entry")
         }
         .listRowBackground(Theme.elevated)
     }

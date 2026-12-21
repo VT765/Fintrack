@@ -184,17 +184,13 @@ struct QuickAddScreen: View {
                     .minimumScaleFactor(0.4)
             }
             .animation(Theme.Motion.snappy, value: model.calc.expression)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("amountDisplay")
 
-            Text(model.calc.hasOperator ? model.calc.expression : (model.note.isEmpty ? " " : model.note))
-                .font(.system(size: 16, weight: .medium, design: .rounded))
-                .foregroundStyle(Theme.textSecondary)
-                .lineLimit(1)
-                .contentTransition(.interpolate)
+            subtitleLine
         }
         .frame(maxWidth: .infinity)
         .frame(minHeight: 96)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("amountDisplay")
         .padding(.horizontal, 48)
         .overlay(alignment: .leading) {
             if model.kind != .transfer {
@@ -205,21 +201,31 @@ struct QuickAddScreen: View {
         .overlay(alignment: .trailing) {
             CalculatorToggle(isOn: $showOperators)
         }
-        .overlay(alignment: .bottom) {
-            if model.kind != .transfer, !selectedTags.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    TagChips(names: selectedTags) { id in
-                        withAnimation(Theme.Motion.snappy) { model.tagIds.removeAll { $0 == id } }
-                    }
-                    .padding(.horizontal, 2)
+        .animation(Theme.Motion.snappy, value: model.tagIds)
+    }
+
+    /// One line under the amount: #tag chips, then the expression (while
+    /// calculating) or the note.
+    private var subtitleLine: some View {
+        let text = model.calc.hasOperator ? model.calc.expression : model.note
+        let tags = model.kind == .transfer ? [] : selectedTags
+        return HStack(spacing: 8) {
+            if !tags.isEmpty {
+                TagChips(names: tags, pinned: Set(ActiveTags.ids)) { id in
+                    withAnimation(Theme.Motion.snappy) { model.tagIds.removeAll { $0 == id } }
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .fixedSize(horizontal: false, vertical: true)
-                .offset(y: 30)
-                .transition(.opacity)
+                .fixedSize()
+                .transition(.opacity.combined(with: .scale(scale: 0.9)))
+            }
+            if !text.isEmpty || tags.isEmpty {
+                Text(text.isEmpty ? " " : text)
+                    .font(.system(size: 16, weight: .medium, design: .rounded))
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+                    .contentTransition(.interpolate)
             }
         }
-        .animation(Theme.Motion.snappy, value: model.tagIds)
+        .frame(height: 26)
     }
 
     private var selectedTags: [(id: UUID, name: String)] {

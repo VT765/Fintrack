@@ -254,7 +254,7 @@ struct Lookup {
         case .transfer:
             return "Transfer"
         case .writeOff:
-            return "Written off"
+            return "Closed · \(entry.personId.flatMap { people[$0]?.name } ?? "balance")"
         case .credit where entry.creditType == .repayment:
             return "Received back"
         default:
@@ -276,8 +276,7 @@ struct Lookup {
             }
             return nil
         case .writeOff:
-            let name = entry.personId.flatMap { people[$0]?.name } ?? ""
-            return ("Closed · \(name)", Theme.textSecondary)
+            return nil
         case .debit:
             let others = entry.shares.filter { $0.personId != nil }
             guard !others.isEmpty else { return nil }

@@ -327,16 +327,16 @@ struct EntryRow: View {
 
     /// Tags first, then the note, else the account.
     private var detail: String {
+        if entry.kind == .writeOff {
+            return entry.shares.first?.mode == .treat ? "Counted as spent on them" : "Counted as my spending"
+        }
         let tags = lookup.tagNames(entry.tagIds).joined(separator: " ")
         let rest = entry.note.isEmpty ? (entry.kind == .writeOff ? "" : (lookup.accounts[entry.accountId]?.name ?? "")) : entry.note
         return [tags, rest].filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     private var subline: String {
-        if entry.kind == .writeOff {
-            let s = entry.shares.first
-            return s?.mode == .treat ? "Counted as spent on others" : "Counted as my spending"
-        }
+        if entry.kind == .writeOff { return entry.date.formatted(date: .omitted, time: .shortened) }
         if let mine = entry.partialMyShare { return "Your share \(Money.format(mine))" }
         let time = entry.date.formatted(date: .omitted, time: .shortened)
         let acct = lookup.accounts[entry.accountId]?.name ?? ""

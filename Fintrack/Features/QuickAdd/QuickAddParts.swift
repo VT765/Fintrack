@@ -312,6 +312,7 @@ struct TagButton: View {
 /// Small #tag chips; tap one to remove it.
 struct TagChips: View {
     let names: [(id: UUID, name: String)]
+    var pinned: Set<UUID> = []
     let onRemove: (UUID) -> Void
 
     var body: some View {
@@ -322,6 +323,9 @@ struct TagChips: View {
                     onRemove(t.id)
                 } label: {
                     HStack(spacing: 3) {
+                        if pinned.contains(t.id) {
+                            Image(systemName: "pin.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.textSecondary)
+                        }
                         Text("#\(t.name)").font(.system(size: 13, weight: .semibold)).lineLimit(1)
                         Image(systemName: "xmark").font(.system(size: 8, weight: .heavy)).opacity(0.6)
                     }
@@ -331,7 +335,7 @@ struct TagChips: View {
                     .background(Theme.elevated, in: Capsule())
                 }
                 .buttonStyle(PressableStyle())
-                .accessibilityLabel("Tag \(t.name)")
+                .accessibilityLabel(pinned.contains(t.id) ? "Tag \(t.name), pinned" : "Tag \(t.name)")
                 .accessibilityHint("Double tap to remove")
             }
         }
