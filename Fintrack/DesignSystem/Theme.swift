@@ -44,6 +44,9 @@ enum Theme {
     static let credit = green
     static let transfer = blue
     static let destructive = red
+    /// Swipe buttons on rows: quiet greys instead of system red and blue.
+    static let swipeDelete = Color(hex: 0x5A2E2A)   // dark brick
+    static let swipeEdit = Color(hex: 0x48484A)     // grey
 
     static func color(for kind: EntryKind) -> Color {
         switch kind {

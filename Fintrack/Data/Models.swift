@@ -3,12 +3,20 @@ import SwiftData
 
 enum AccountKind: String, Codable, CaseIterable, Sendable {
     case cash, bank, upi
+    /// "No account": a holding place for entries whose account isn't known yet
+    /// (a mis-entry, a bank message without a bank). Left out of the total
+    /// balance; move each entry to its real account later.
+    case unassigned
+
+    /// The kinds a user can pick when making an account.
+    static let pickable: [AccountKind] = [.cash, .bank, .upi]
 
     var title: String {
         switch self {
         case .cash: "Cash"
         case .bank: "Bank"
         case .upi: "UPI Wallet"
+        case .unassigned: "No account"
         }
     }
 
@@ -17,6 +25,7 @@ enum AccountKind: String, Codable, CaseIterable, Sendable {
         case .cash: "wallet.bifold"
         case .bank: "building.columns"
         case .upi: "iphone.gen3"
+        case .unassigned: "tray"
         }
     }
 }

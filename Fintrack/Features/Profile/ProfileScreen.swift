@@ -13,16 +13,20 @@ struct ProfileScreen: View {
 
     var body: some View {
         let ledger = entries.ledger
-        let balances = accounts.map { ($0, Ledger.balance(account: $0.id, opening: $0.openingBalance, entries: ledger)) }
-        let total = balances.reduce(0) { $0 + $1.1 }
+        // "No account" holds entries still to sort: shown only when it has some,
+        // and never counted in the total.
+        let used = Set(ledger.map(\.accountId))
+        let shown = accounts.filter { $0.kind != .unassigned || used.contains($0.id) }
+        let balances = shown.map { ($0, Ledger.balance(account: $0.id, opening: $0.openingBalance, entries: ledger)) }
+        let total = balances.filter { $0.0.kind != .unassigned }.reduce(0) { $0 + $1.1 }
 
         NavigationStack {
             ScrollView {
                 VStack(spacing: 22) {
                     header
-                    netWorth(total, count: accounts.count)
+                    netWorth(total, count: shown.filter { $0.kind != .unassigned }.count)
                     VStack(alignment: .leading, spacing: 10) {
-                        SectionHeader(title: "Accounts", trailing: "\(accounts.count)")
+                        SectionHeader(title: "Accounts", trailing: "\(shown.filter { $0.kind != .unassigned }.count)")
                         ForEach(balances, id: \.0.id) { account, balance in
                             NavigationLink {
                                 HistoryList(title: account.name, fixedAccountId: account.id)
@@ -136,6 +140,7 @@ struct AccountCard: View {
         case .cash: Theme.green
         case .bank: Theme.blue
         case .upi: Theme.orange
+        case .unassigned: Theme.textTertiary
         }
     }
 }

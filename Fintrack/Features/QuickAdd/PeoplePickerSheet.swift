@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 /// The "Paid for" row on the Add screen: Me and recent people scroll; Split and
-/// More stay pinned on the right. Tapping the selected person again switches
+/// More (all people) stay pinned on the right. Tapping the selected person again switches
 /// between "pays me back" and "my treat".
 struct PaidForRow: View {
     let paidFor: PaidFor
@@ -51,15 +51,9 @@ struct PaidForRow: View {
                 Text(paidFor == .split ? "Split \(splitCount)" : "Split")
             }
             .accessibilityLabel(paidFor == .split ? "Split between \(splitCount)" : "Split")
-            Button(action: onMore) {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Theme.textSecondary)
-                    .frame(width: 34, height: 34)
-                    .background(Theme.surface, in: Circle())
-                    .overlay(Circle().strokeBorder(Theme.separator))
+            chip(on: false, tint: .white, action: onMore) {
+                Text("More")
             }
-            .buttonStyle(PressableStyle())
             .accessibilityLabel("More people")
         }
         .frame(height: 38)

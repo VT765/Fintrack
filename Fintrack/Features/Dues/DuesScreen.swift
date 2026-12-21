@@ -8,6 +8,9 @@ struct DuesScreen: View {
     @State private var settleFor: Person?
     @State private var openPerson: Person?
     @State private var showAdd = false
+    @State private var deleting: Item?
+    @Environment(\.modelContext) private var context
+    @Environment(ToastCenter.self) private var toasts
 
     private struct Item: Identifiable {
         let person: Person
@@ -31,33 +34,48 @@ struct DuesScreen: View {
         let liveGroups = groups.filter { $0.archivedAt == nil }
 
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 22) {
+            // A List (not a stack) so each person row can be swiped to delete.
+            List {
+                Section {
                     HStack(spacing: 12) {
                         DueTotalCard(title: "You'll get back", amount: receive, tint: Theme.green, symbol: "arrow.down.left")
                         DueTotalCard(title: "You owe", amount: owe, tint: Theme.orange, symbol: "arrow.up.right")
                     }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
 
                     if all.isEmpty {
                         hint("Pay for someone from Add → Paid for. Anyone who pays you back shows up here until they settle.")
+                            .listRowInsets(EdgeInsets(top: 12, leading: 0, bottom: 0, trailing: 0))
+                            .listRowBackground(Color.clear)
                     }
-
-                    ForEach(liveGroups) { g in
-                        let list = all.filter { $0.person.groupId == g.id }
-                        if !list.isEmpty { section(title: g.name, symbol: g.symbol, list: list) }
-                    }
-                    let loose = all.filter { i in !liveGroups.contains { $0.id == i.person.groupId } }
-                    if !loose.isEmpty { section(title: "Others", symbol: "person.fill", list: loose) }
                 }
-                .padding(16)
+
+                ForEach(liveGroups) { g in
+                    let list = all.filter { $0.person.groupId == g.id }
+                    if !list.isEmpty { section(title: g.name, symbol: g.symbol, list: list) }
+                }
+                let loose = all.filter { i in !liveGroups.contains { $0.id == i.person.groupId } }
+                if !loose.isEmpty { section(title: "Others", symbol: "person.fill", list: loose) }
             }
+            .listStyle(.insetGrouped)
+            .listSectionSpacing(18)
+            .scrollContentBackground(.hidden)
             .background(Theme.background)
+            .confirmationDialog(deleteTitle, isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                                titleVisibility: .visible, presenting: deleting) { item in
+                Button("Delete \(item.person.name)", role: .destructive) { delete(item.person) }
+            } message: { item in
+                Text(item.due == 0
+                     ? "Their past entries stay in History. You can bring them back from Settings → People & groups."
+                     : "\(item.due > 0 ? "They still owe you" : "You still owe them") \(Money.format(abs(item.due))). Their entries stay in History, and you can bring them back from Settings → People & groups.")
+            }
             .navigationTitle("Dues")
             .navigationDestination(item: $openPerson) { PersonDetail(person: $0) }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showAdd = true } label: { Image(systemName: "person.badge.plus") }
-                        .accessibilityLabel("Add person or company")
+                        .accessibilityLabel("Add person")
                 }
             }
             .sheet(item: $settleFor) { p in
@@ -67,7 +85,7 @@ struct DuesScreen: View {
             }
             .sheet(isPresented: $showAdd) {
                 AddPersonSheet()
-                    .presentationDetents([.height(300)])
+                    .presentationDetents([.height(240)])
                     .presentationBackground(Theme.surface)
             }
         }
@@ -80,22 +98,40 @@ struct DuesScreen: View {
             if abs($0.due) != abs($1.due) { return abs($0.due) > abs($1.due) }
             return $0.person.name < $1.person.name
         }
-        return VStack(alignment: .leading, spacing: 10) {
+        return Section {
+            ForEach(sorted) { item in
+                // The row opens the person; its Settle button is a separate target.
+                PersonDueRow(person: item.person, amount: item.due, paidFor: item.paidFor,
+                             onOpen: { openPerson = item.person },
+                             onSettle: { settleFor = item.person })
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Theme.surface)
+                    .listRowSeparatorTint(Theme.separator)
+                    .alignmentGuide(.listRowSeparatorLeading) { _ in 64 }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button { deleting = item } label: { Label("Delete", systemImage: "trash") }
+                            .tint(Theme.swipeDelete)
+                    }
+            }
+        } header: {
             HStack(spacing: 6) {
                 Image(systemName: symbol).font(.caption.weight(.bold)).foregroundStyle(Theme.textSecondary)
                 SectionHeader(title: title, trailing: pending > 0 ? Money.format(pending) + " pending" : nil)
             }
-            VStack(spacing: 0) {
-                ForEach(Array(sorted.enumerated()), id: \.element.id) { i, item in
-                    // The row opens the person; its Settle button is a separate target.
-                    PersonDueRow(person: item.person, amount: item.due, paidFor: item.paidFor,
-                                 onOpen: { openPerson = item.person },
-                                 onSettle: { settleFor = item.person })
-                    if i < sorted.count - 1 { Divider().overlay(Theme.separator).padding(.leading, 64) }
-                }
-            }
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.medium, style: .continuous))
+            .padding(.horizontal, -16)
         }
+    }
+
+    private var deleteTitle: String { "Delete \(deleting?.person.name ?? "")?" }
+
+    /// Hides the person (archive), so past entries and the numbers stay right;
+    /// they can be restored from Settings → People & groups.
+    private func delete(_ person: Person) {
+        person.archivedAt = .now
+        try? context.save()
+        Haptics.success()
+        toasts.show("\(person.name) deleted", symbol: "trash")
+        deleting = nil
     }
 
     private func hint(_ text: String) -> some View {
@@ -399,21 +435,11 @@ struct AddPersonSheet: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 16) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(liveGroups) { g in
-                            PillChip(title: g.name, symbol: g.symbol, selected: groupId == g.id) { groupId = g.id }
-                        }
-                    }
-                }
-                TextField(group?.isCompany == true ? "Company name" : "Name", text: $name)
+                TextField("Name", text: $name)
                     .padding(14)
                     .background(Theme.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
-                if let group {
-                    Text(group.paysBackByDefault ? "Paying for them is counted as “pays me back” by default."
-                                                 : "Paying for them is counted as “my treat” by default.")
-                        .font(.footnote).foregroundStyle(Theme.textSecondary)
-                }
+                Text("Paying for them counts as “pays me back” by default, so Dues tracks it. Change their group in Settings → People & groups.")
+                    .font(.footnote).foregroundStyle(Theme.textSecondary)
                 Spacer()
             }
             .padding(20)
@@ -434,6 +460,7 @@ struct AddPersonSheet: View {
                 }
             }
         }
+        // No group tabs here: new people go to the first pays-back group (Friends).
         .onAppear { groupId = groupId ?? liveGroups.first { !$0.isCompany && $0.paysBackByDefault }?.id ?? liveGroups.first?.id }
     }
 }

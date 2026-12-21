@@ -45,6 +45,9 @@ struct KindSwitcher: View {
 
 // MARK: - Categories
 
+/// The category row on the Add screen: the first few categories (the
+/// selected one always among them) and a More tile that opens every
+/// category in a drawer from the bottom. No sideways scrolling.
 struct CategoryRail: View {
     let categories: [Category]
     let subcategories: (Category) -> [Category]
@@ -53,17 +56,100 @@ struct CategoryRail: View {
     let onSelect: (Category) -> Void
     let onOpenSubs: (Category) -> Void
 
+    /// How many categories sit in the row before More.
+    static let visible = 4
+    @State private var showAll = false
+
+    private func isSelected(_ c: Category) -> Bool {
+        !dimmed && (c.id == selectedId || subcategories(c).contains { $0.id == selectedId })
+    }
+
+    /// The first few, with the selected category swapped into the last slot
+    /// when it would otherwise be hidden in the drawer.
+    private var shown: [Category] {
+        var list = Array(categories.prefix(Self.visible))
+        if let sel = categories.first(where: isSelected), !list.contains(where: { $0.id == sel.id }), !list.isEmpty {
+            list[list.count - 1] = sel
+        }
+        return list
+    }
+
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 10) {
+        HStack(alignment: .top, spacing: 0) {
+            ForEach(shown) { c in
+                tile(c).frame(maxWidth: .infinity)
+            }
+            if categories.count > shown.count {
+                Button {
+                    Haptics.select()
+                    showAll = true
+                } label: {
+                    VStack(spacing: 6) {
+                        Image(systemName: "square.grid.2x2")
+                            .font(.system(size: 22, weight: .medium))
+                            .foregroundStyle(Theme.textPrimary)
+                            .frame(width: 56, height: 56)
+                            .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        Text("More").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.textSecondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .frame(maxWidth: .infinity)
+                .accessibilityLabel("More categories")
+            }
+        }
+        .padding(.vertical, 4)
+        .frame(height: 92)
+        .opacity(dimmed ? 0.35 : 1)
+        .sheet(isPresented: $showAll) {
+            CategoryDrawer(categories: categories, subcategories: subcategories, isSelected: isSelected,
+                           onSelect: { c in showAll = false; onSelect(c) },
+                           onOpenSubs: { c in
+                               showAll = false
+                               Task { try? await Task.sleep(for: .seconds(0.35)); onOpenSubs(c) }
+                           })
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.surface)
+        }
+    }
+
+    private func tile(_ c: Category) -> some View {
+        let subs = subcategories(c)
+        let selectedSub = subs.first { $0.id == selectedId }
+        return CategoryTile(category: c, subtitle: selectedSub?.name, hasSubs: !subs.isEmpty, selected: isSelected(c))
+            .onTapGesture { onSelect(c) }
+            .onLongPressGesture(minimumDuration: 0.35) {
+                guard !subs.isEmpty else { return }
+                Haptics.tap()
+                onOpenSubs(c)
+            }
+    }
+}
+
+/// Every category in a grid, in a drawer from the bottom of the Add screen.
+struct CategoryDrawer: View {
+    let categories: [Category]
+    let subcategories: (Category) -> [Category]
+    let isSelected: (Category) -> Bool
+    let onSelect: (Category) -> Void
+    let onOpenSubs: (Category) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Text("Categories").font(.headline)
+                    Spacer()
+                    Text("Hold for sub-categories").font(.caption).foregroundStyle(Theme.textSecondary)
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 16) {
                     ForEach(categories) { c in
                         let subs = subcategories(c)
-                        let selectedSub = subs.first { $0.id == selectedId }
-                        let isSelected = !dimmed && (c.id == selectedId || selectedSub != nil)
-                        CategoryTile(category: c, subtitle: selectedSub?.name, hasSubs: !subs.isEmpty, selected: isSelected)
-                            .id(c.id)
-                            .onTapGesture { onSelect(c) }
+                        CategoryTile(category: c, subtitle: subs.first { isSelected(c) && $0.id != c.id && isSelected($0) }?.name,
+                                     hasSubs: !subs.isEmpty, selected: isSelected(c))
+                            .onTapGesture { Haptics.select(); onSelect(c) }
                             .onLongPressGesture(minimumDuration: 0.35) {
                                 guard !subs.isEmpty else { return }
                                 Haptics.tap()
@@ -71,15 +157,8 @@ struct CategoryRail: View {
                             }
                     }
                 }
-                .padding(.horizontal, 2)
-                .padding(.vertical, 4)
             }
-            .scrollClipDisabled()
-            .frame(height: 92)
-            .opacity(dimmed ? 0.35 : 1)
-            .onAppear {
-                if let selectedId { proxy.scrollTo(selectedId, anchor: .center) }
-            }
+            .padding(20)
         }
     }
 }
@@ -110,7 +189,7 @@ struct CategoryTile: View {
                 .font(.system(size: 11, weight: selected ? .bold : .medium))
                 .foregroundStyle(selected ? Theme.textPrimary : Theme.textSecondary)
                 .lineLimit(1)
-                .frame(width: 68)
+                .frame(maxWidth: 68)
         }
         .scaleEffect(selected ? 1.06 : 1)
         .animation(Theme.Motion.bouncy, value: selected)
@@ -337,13 +416,14 @@ struct Keypad: View {
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            // 7 8 9 ⌫ / 4 5 6 . / 1 2 3 Save / 0 0 0 Save: 0 spans three keys and
-            // Save is one tall key covering the last two rows.
+            // 7 8 9 ⌫ / 4 5 6 Save / 1 2 3 Save / 0 0 . Save: 0 covers two keys,
+            // "." sits beside it, and Save is one tall key down the right side.
             KeypadLayout(spacing: 8, keyHeight: keyHeight) {
                 digit(7); digit(8); digit(9); backspaceKey
-                digit(4); digit(5); digit(6); key(Text("."), .dot, label: "Decimal point")
-                digit(1); digit(2); digit(3); saveKey
-                digit(0)
+                digit(4); digit(5); digit(6)
+                digit(1); digit(2); digit(3)
+                digit(0); key(Text("."), .dot, label: "Decimal point")
+                saveKey
             }
         }
         .animation(Theme.Motion.spring, value: showOperators)
@@ -414,9 +494,9 @@ struct Keypad: View {
     }
 }
 
-/// Places the 13 keys of the pad on a 4-column grid: three full rows, then
-/// 1 2 3 with a tall Save key on the right (rows 3–4), and a 0 key spanning
-/// the first three columns of the last row.
+/// Places the 13 keys of the pad on a 4-column grid, in this order:
+/// 7 8 9 ⌫, 4 5 6, 1 2 3, 0 (two columns wide) and ".", then Save, which
+/// fills the right column from the second row to the bottom.
 struct KeypadLayout: Layout {
     var spacing: CGFloat
     var keyHeight: CGFloat
@@ -432,10 +512,11 @@ struct KeypadLayout: Layout {
                    width: col * CGFloat(cols) + spacing * CGFloat(cols - 1),
                    height: keyHeight * CGFloat(rows) + spacing * CGFloat(rows - 1))
         }
-        let frames = (0..<8).map { frame($0 % 4, $0 / 4) }      // 7 8 9 ⌫ 4 5 6 .
-            + [frame(0, 2), frame(1, 2), frame(2, 2)]            // 1 2 3
-            + [frame(3, 2, rows: 2)]                              // Save
-            + [frame(0, 3, cols: 3)]                              // 0
+        let frames = (0..<4).map { frame($0, 0) }               // 7 8 9 ⌫
+            + (0..<3).map { frame($0, 1) }                        // 4 5 6
+            + (0..<3).map { frame($0, 2) }                        // 1 2 3
+            + [frame(0, 3, cols: 2), frame(2, 3)]                 // 0 .
+            + [frame(3, 1, rows: 3)]                              // Save
         for (view, f) in zip(subviews, frames) {
             view.place(at: f.origin, proposal: ProposedViewSize(f.size))
         }
@@ -451,16 +532,42 @@ struct CalculatorToggle: View {
             Haptics.select()
             isOn.toggle()
         } label: {
-            Image(systemName: "plus.forwardslash.minus")
-                .font(.system(size: 16, weight: .semibold))
+            CalculatorGlyph()
                 .foregroundStyle(isOn ? Color.black : Theme.textPrimary)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(isOn ? Color.white : Theme.elevated))
-                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 15, height: 19)
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(isOn ? Color.white : Theme.surface))
+                .overlay(Circle().strokeBorder(isOn ? .clear : Theme.separator))
         }
         .buttonStyle(KeyStyle(scale: 0.9))
         .accessibilityLabel("Calculator")
         .accessibilityValue(isOn ? "On" : "Off")
+    }
+}
+
+/// A small calculator drawing (SF Symbols has no calculator): a body, a
+/// display bar and a 3 × 3 grid of keys.
+struct CalculatorGlyph: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height, line = max(1.4, w * 0.1)
+            let body = CGRect(x: line / 2, y: line / 2, width: w - line, height: h - line)
+            ctx.stroke(Path(roundedRect: body, cornerRadius: w * 0.2), with: .foreground, lineWidth: line)
+            let inset = w * 0.24
+            let display = CGRect(x: inset, y: h * 0.17, width: w - inset * 2, height: h * 0.17)
+            ctx.fill(Path(roundedRect: display, cornerRadius: 1), with: .foreground)
+            let dot = w * 0.13
+            let cols = 3, rows = 3
+            let gx = (w - inset * 2 - dot) / CGFloat(cols - 1)
+            let top = h * 0.46, gy = (h * 0.82 - top - dot) / CGFloat(rows - 1)
+            for r in 0..<rows {
+                for c in 0..<cols {
+                    let rect = CGRect(x: inset + CGFloat(c) * gx, y: top + CGFloat(r) * gy, width: dot, height: dot)
+                    ctx.fill(Path(roundedRect: rect, cornerRadius: dot * 0.3), with: .foreground)
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

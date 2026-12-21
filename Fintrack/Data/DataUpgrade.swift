@@ -29,6 +29,7 @@ enum DataUpgrade {
         assignGroups(ctx, groups: groups)
         upgradeEntries(ctx)
         Seed.migrateIcons(ctx)
+        ensureNoAccount(ctx)
         try? ctx.save()
     }
 
@@ -42,6 +43,14 @@ enum DataUpgrade {
         }
         defaults.forEach(ctx.insert)
         return defaults
+    }
+
+    /// The "No account" account, for entries whose account isn't known yet.
+    static func ensureNoAccount(_ ctx: ModelContext) {
+        let all = (try? ctx.fetch(FetchDescriptor<Account>())) ?? []
+        guard !all.isEmpty, !all.contains(where: { $0.kind == .unassigned }) else { return }
+        ctx.insert(Account(name: "No account", kind: .unassigned, sortOrder: 999))
+        try? ctx.save()
     }
 
     /// Trips, Events, Projects when no tag group exists yet.

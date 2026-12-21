@@ -19,6 +19,9 @@ struct QuickAddScreen: View {
     @State private var model: QuickAddModel
     @State private var peopleSheet: PeoplePickerSheet.Mode?
     @State private var showTags = false
+    @State private var showInbox = false
+    private var inbox = BankInbox.shared
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showRepaymentPicker = false
     @State private var subSheetFor: Category?
     @State private var showDate = false
@@ -75,6 +78,8 @@ struct QuickAddScreen: View {
             }
             .transition(.opacity.combined(with: .move(edge: .trailing)))
             metaRow
+            // Paid for (or the credit type) with the calculator button at its end.
+            HStack(spacing: 6) {
             if model.kind == .debit {
                 PaidForRow(paidFor: model.paidFor, personMode: model.personMode, recent: recentPeople,
                            splitCount: model.splitPeople.count + (model.splitIncludeMe ? 1 : 0),
@@ -85,6 +90,10 @@ struct QuickAddScreen: View {
                 .transition(.opacity)
             } else if model.kind == .credit {
                 creditTypeRow.transition(.opacity)
+            } else {
+                Spacer()
+            }
+                CalculatorToggle(isOn: $showOperators)
             }
             Keypad(saveTitle: saveTitle, saveSubtitle: saveSubtitle, saveTint: saveTint,
                    canSave: model.amount > 0, showOperators: showOperators, onKey: press, onSave: save)
@@ -122,6 +131,12 @@ struct QuickAddScreen: View {
             .presentationDetents([.height(320)])
             .presentationBackground(Theme.surface)
         }
+        .sheet(isPresented: $showInbox) {
+            BankReviewSheet()
+                .presentationBackground(Theme.background)
+        }
+        // A Shortcuts automation may have added bank messages while we were away.
+        .onChange(of: scenePhase) { _, phase in if phase == .active { inbox.reload() } }
         .sheet(isPresented: $showDate) {
             DateSheet(date: $model.date)
                 .presentationDetents([.height(520)])
@@ -164,7 +179,9 @@ struct QuickAddScreen: View {
                 }
                 .buttonStyle(PressableStyle())
             }
-            PrivacyToggle()
+            if !model.isEditing {
+                InboxBell(count: inbox.items.count) { showInbox = true }
+            }
         }
     }
 
@@ -192,9 +209,6 @@ struct QuickAddScreen: View {
         .frame(maxWidth: .infinity)
         .frame(minHeight: 96)
         .padding(.horizontal, 48)
-        .overlay(alignment: .trailing) {
-            CalculatorToggle(isOn: $showOperators)
-        }
         .animation(Theme.Motion.snappy, value: model.tagIds)
     }
 

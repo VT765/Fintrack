@@ -22,7 +22,7 @@ struct SettingsScreen: View {
                 NavigationLink { ImportScreen() } label: { Label("Import spreadsheet", systemImage: "tablecells") }
             }
             Section("Quick entry") {
-                NavigationLink { ShortcutsSettings() } label: { Label("Siri & Back Tap", systemImage: "hand.tap") }
+                NavigationLink { ShortcutsSettings() } label: { Label("Siri, Back Tap & Bank", systemImage: "hand.tap") }
             }
             Section {
                 Toggle(isOn: $privacy.animation()) { Label("Privacy mode", systemImage: "eye.slash") }
@@ -164,7 +164,7 @@ struct AccountEditor: View {
         NavigationStack {
             Form {
                 Picker("Type", selection: $kind) {
-                    ForEach(AccountKind.allCases, id: \.self) { Text($0.title).tag($0) }
+                    ForEach(AccountKind.pickable, id: \.self) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .listRowBackground(Color.clear)

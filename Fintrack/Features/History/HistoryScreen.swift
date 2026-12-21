@@ -138,10 +138,11 @@ struct HistoryList: View {
                             .onTapGesture { Haptics.select(); if e.kind != .writeOff { editing = e } }
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                 Button(role: .destructive) { delete(e) } label: { Label("Delete", systemImage: "trash") }
+                                    .tint(Theme.swipeDelete)
                             }
                             .swipeActions(edge: .leading) {
                                 if e.kind != .writeOff {
-                                    Button { editing = e } label: { Label("Edit", systemImage: "pencil") }.tint(Theme.blue)
+                                    Button { editing = e } label: { Label("Edit", systemImage: "pencil") }.tint(Theme.swipeEdit)
                                 }
                             }
                             .listRowBackground(Theme.background)

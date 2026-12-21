@@ -33,53 +33,44 @@ struct TagPickerSheet: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                if canCreate {
-                    Section {
-                        HStack {
-                            Button(action: create) {
-                                Label("Create #\(newName)", systemImage: "plus.circle.fill")
-                                    .font(.body.weight(.semibold))
-                            }
-                            Spacer()
-                            Menu {
-                                ForEach(liveGroups) { g in
-                                    Button { newGroupId = g.id } label: { Label(g.name, systemImage: g.symbol) }
+            // Same layout as History → Filters: each group is a heading with its
+            // tags as wrapping chips, so many tags fit on one screen.
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    if canCreate { createRow }
+
+                    if !selectedTags.isEmpty {
+                        group("Selected", symbol: "checkmark.circle") { ForEach(selectedTags) { chip($0) } }
+                    }
+
+                    ForEach(liveGroups) { g in
+                        let list = liveTags.filter { $0.groupId == g.id }
+                        if !list.isEmpty || search.isEmpty {
+                            group(g.name, symbol: g.symbol) {
+                                if list.isEmpty {
+                                    Text("No tags yet. Type a name above to add one.")
+                                        .font(.subheadline).foregroundStyle(Theme.textTertiary)
                                 }
-                            } label: {
-                                Text("in \(liveGroups.first { $0.id == newGroupId }?.name ?? "Group")")
-                                    .font(.subheadline.weight(.semibold))
+                                ForEach(list) { chip($0) }
                             }
                         }
-                        .listRowBackground(Theme.elevated)
                     }
-                }
 
-                ForEach(liveGroups) { g in
-                    let list = liveTags.filter { $0.groupId == g.id }
-                    Section {
-                        if list.isEmpty {
-                            Text(search.isEmpty ? "No tags yet. Type a name above to add one." : "No match")
-                                .font(.subheadline).foregroundStyle(Theme.textTertiary)
-                                .listRowBackground(Theme.elevated)
-                        }
-                        ForEach(list) { t in row(t) }
-                    } header: {
-                        Label(g.name, systemImage: g.symbol)
+                    let loose = liveTags.filter { t in !liveGroups.contains { $0.id == t.groupId } }
+                    if !loose.isEmpty {
+                        group("Other", symbol: "number") { ForEach(loose) { chip($0) } }
                     }
-                }
 
-                let loose = liveTags.filter { t in !liveGroups.contains { $0.id == t.groupId } }
-                if !loose.isEmpty {
-                    Section("Other") { ForEach(loose) { t in row(t) } }
-                }
+                    if !search.isEmpty, liveTags.isEmpty, !canCreate {
+                        Text("No match").font(.subheadline).foregroundStyle(Theme.textTertiary)
+                    }
 
-                Section {
-                } footer: {
-                    Text("Tap the pin to keep a tag on: it is added to every new entry until you turn it off — handy during a trip.")
+                    Text("Tap a tag to add it. Hold a tag to pin it: a pinned tag shows a pin and is added to every new entry until you unpin it — handy during a trip.")
+                        .font(.footnote).foregroundStyle(Theme.textSecondary)
                 }
+                .padding(20)
             }
-            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find or create a tag")
             .navigationTitle("Tags")
             .navigationBarTitleDisplayMode(.inline)
@@ -98,45 +89,66 @@ struct TagPickerSheet: View {
         .onAppear { newGroupId = newGroupId ?? liveGroups.first?.id }
     }
 
-    private func row(_ t: Tag) -> some View {
+    private var selectedTags: [Tag] {
+        selected.compactMap { id in tags.first { $0.id == id && $0.archivedAt == nil } }
+    }
+
+    private var createRow: some View {
+        HStack {
+            Button(action: create) {
+                Label("Create #\(newName)", systemImage: "plus.circle.fill")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.textPrimary)
+            }
+            Spacer()
+            Menu {
+                ForEach(liveGroups) { g in
+                    Button { newGroupId = g.id } label: { Label(g.name, systemImage: g.symbol) }
+                }
+            } label: {
+                Text("in \(liveGroups.first { $0.id == newGroupId }?.name ?? "Group")")
+                    .font(.subheadline.weight(.semibold))
+            }
+        }
+        .padding(14)
+        .background(Theme.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
+    }
+
+    private func group<C: View>(_ title: String, symbol: String, @ViewBuilder content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: symbol).font(.caption.weight(.bold)).foregroundStyle(Theme.textSecondary)
+                SectionHeader(title: title)
+            }
+            FlowLayout(spacing: 8) { content() }
+        }
+    }
+
+    /// A tag chip: tap to add or remove it, hold to pin or unpin it.
+    private func chip(_ t: Tag) -> some View {
         let on = selected.contains(t.id)
         let pinned = active.contains(t.id)
-        return HStack(spacing: 12) {
-            Button {
-                Haptics.select()
-                withAnimation(Theme.Motion.snappy) {
-                    if on { selected.removeAll { $0 == t.id } } else { selected.append(t.id) }
-                }
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: on ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(on ? Theme.accent : Theme.textTertiary)
-                        .contentTransition(.symbolEffect(.replace))
-                    Text("#\(t.name)").foregroundStyle(Theme.textPrimary)
-                    Spacer()
-                }
-                .contentShape(Rectangle())
+        return PillChip(title: "#\(t.name)", symbol: pinned ? "pin.fill" : nil, selected: on) {
+            withAnimation(Theme.Motion.snappy) {
+                if on { selected.removeAll { $0 == t.id } } else { selected.append(t.id) }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("#\(t.name)")
-            .accessibilityAddTraits(on ? .isSelected : [])
-
-            Button {
-                Haptics.select()
-                ActiveTags.toggle(t.id)
-                active = ActiveTags.ids
-                if !pinned, !on { selected.append(t.id) }
-            } label: {
-                Image(systemName: pinned ? "pin.fill" : "pin")
-                    .foregroundStyle(pinned ? Theme.accent : Theme.textTertiary)
-                    .frame(width: 32, height: 32)
-                    .contentTransition(.symbolEffect(.replace))
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(pinned ? "Unpin #\(t.name)" : "Pin #\(t.name)")
-            .accessibilityHint("A pinned tag is added to every new entry")
         }
-        .listRowBackground(Theme.elevated)
+        .contextMenu {
+            Button { togglePin(t) } label: {
+                Label(pinned ? "Unpin" : "Pin to every new entry", systemImage: pinned ? "pin.slash" : "pin")
+            }
+        }
+        .accessibilityLabel(pinned ? "#\(t.name), pinned" : "#\(t.name)")
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityAction(named: pinned ? "Unpin" : "Pin") { togglePin(t) }
+    }
+
+    private func togglePin(_ t: Tag) {
+        Haptics.select()
+        let wasPinned = active.contains(t.id)
+        ActiveTags.toggle(t.id)
+        active = ActiveTags.ids
+        if !wasPinned, !selected.contains(t.id) { selected.append(t.id) }
     }
 
     private func create() {
