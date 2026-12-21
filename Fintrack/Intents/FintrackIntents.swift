@@ -248,7 +248,11 @@ struct ReviewBankMessageIntent: AppIntent {
     static let title: LocalizedStringResource = "Add from Bank Message"
     static let description = IntentDescription("Reads a bank SMS or email. With auto-log on and the account known it goes straight to History; otherwise it waits under the bell on the Add screen and you get a “Review in Fintrack” notification.")
 
-    @Parameter(title: "Message", description: "The text of the bank SMS or email", inputOptions: String.IntentInputOptions(multiline: true))
+    /// Linked to the automation's input (the SMS or email) automatically, so
+    /// the user doesn't have to pick "Shortcut Input" by hand.
+    @Parameter(title: "Message", description: "The text of the bank SMS or email",
+               inputOptions: String.IntentInputOptions(multiline: true),
+               inputConnectionBehavior: .connectToPreviousIntentResult)
     var message: String
 
     static var parameterSummary: some ParameterSummary {

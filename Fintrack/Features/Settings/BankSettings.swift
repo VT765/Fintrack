@@ -39,7 +39,7 @@ struct BankSettings: View {
                     step(1, "New automation",
                          "Open Shortcuts → Automation → + → Message. Under “Message Contains” type “Rs.”, choose “Run Immediately”, then Next. Banks word payments differently (“Sent”, “debited”, “Dr.”), but almost all write “Rs.”.")
                     step(2, "Add Fintrack's action",
-                         "Pick “Add from Bank Message” (Fintrack) and set Message to “Shortcut Input” → Content. Tap Done.")
+                         "Pick “Add from Bank Message” (Fintrack). Message should show a blue “Shortcut Input” bubble. If it's empty, tap Message once and choose “Shortcut Input” in the row above the keyboard (don't type). Tap Done.")
                     step(3, "Once more for INR",
                          "Make a second automation the same way with “INR”, for banks that write amounts as “INR 500”. Fintrack ignores messages that aren't payments (OTPs, offers, reminders), so a wide trigger is fine.")
                 }
