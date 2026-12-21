@@ -56,7 +56,7 @@ struct PaidForRow: View {
             }
             .accessibilityLabel("More people")
         }
-        .frame(height: 38)
+        .frame(height: 34)
         .animation(Theme.Motion.spring, value: paidFor)
         .animation(Theme.Motion.spring, value: personMode)
     }

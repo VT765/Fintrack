@@ -17,7 +17,7 @@ struct KindSwitcher: View {
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(selected ? Color.black : Theme.textSecondary)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 36)
+                        .frame(height: 32)
                         .background {
                             if selected {
                                 Capsule().fill(tint(k))
@@ -86,9 +86,9 @@ struct CategoryRail: View {
                 } label: {
                     VStack(spacing: 6) {
                         Image(systemName: "square.grid.2x2")
-                            .font(.system(size: 22, weight: .medium))
+                            .font(.system(size: 19, weight: .medium))
                             .foregroundStyle(Theme.textPrimary)
-                            .frame(width: 56, height: 56)
+                            .frame(width: 50, height: 50)
                             .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         Text("More").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.textSecondary)
                     }
@@ -100,7 +100,7 @@ struct CategoryRail: View {
             }
         }
         .padding(.vertical, 4)
-        .frame(height: 92)
+        .frame(height: 82)
         .opacity(dimmed ? 0.35 : 1)
         .sheet(isPresented: $showAll) {
             CategoryDrawer(categories: categories, subcategories: subcategories, isSelected: isSelected,
@@ -173,8 +173,8 @@ struct CategoryTile: View {
         let color = Theme.categoryIcon(category.colorHex)
         VStack(spacing: 6) {
             ZStack(alignment: .topTrailing) {
-                CategoryGlyph(icon: category.icon, tint: color, size: 24)
-                    .frame(width: 56, height: 56)
+                CategoryGlyph(icon: category.icon, tint: color, size: 21)
+                    .frame(width: 50, height: 50)
                     .background(color.opacity(selected ? 0.3 : 0.14),
                                 in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -260,7 +260,7 @@ struct TransferPicker: View {
             .buttonStyle(PressableStyle())
             side(title: "To", selection: $to, exclude: from)
         }
-        .frame(height: 92)
+        .frame(height: 82)
     }
 
     private func side(title: String, selection: Binding<UUID?>, exclude: UUID?) -> some View {
@@ -306,7 +306,7 @@ struct MetaSegment: View {
         }
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity)
-        .frame(height: 44)
+        .frame(height: 40)
         .contentShape(Rectangle())
     }
 }
@@ -401,7 +401,7 @@ struct Keypad: View {
     let onKey: (Calculator.Key) -> Void
     let onSave: () -> Void
 
-    private let keyHeight: CGFloat = 54
+    private let keyHeight: CGFloat = 48
 
     var body: some View {
         VStack(spacing: 8) {
@@ -435,7 +435,7 @@ struct Keypad: View {
 
     private func keyFace<L: View>(_ content: L) -> some View {
         content
-            .font(Theme.Font.amount(26, weight: .medium))
+            .font(Theme.Font.amount(23, weight: .medium))
             .foregroundStyle(Theme.textPrimary)
             .frame(maxWidth: .infinity)
             .frame(height: keyHeight)
@@ -467,7 +467,7 @@ struct Keypad: View {
                 .font(.system(size: 18, weight: .semibold, design: .rounded))
                 .foregroundStyle(tint)
                 .frame(maxWidth: .infinity)
-                .frame(height: 38)
+                .frame(height: 34)
                 .background(Theme.elevated, in: Capsule())
         }
         .buttonStyle(KeyStyle())
@@ -477,8 +477,8 @@ struct Keypad: View {
     private var saveKey: some View {
         Button(action: onSave) {
             VStack(spacing: 4) {
-                Image(systemName: "checkmark").font(.system(size: 20, weight: .bold))
-                Text(saveTitle).font(.system(size: 17, weight: .bold, design: .rounded))
+                Image(systemName: "checkmark").font(.system(size: 18, weight: .bold))
+                Text(saveTitle).font(.system(size: 16, weight: .bold, design: .rounded))
                 Text(saveSubtitle).font(.system(size: 10, weight: .semibold))
                     .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8).opacity(0.75)
                     .padding(.horizontal, 4)

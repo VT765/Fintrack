@@ -101,7 +101,7 @@ extension View {
 struct FintrackTabBar: View {
     @Binding var selection: AppTab
 
-    static let height: CGFloat = 64
+    static let height: CGFloat = 58
     /// Space each screen keeps clear at the bottom: the pill plus its gap.
     static let room: CGFloat = height + 8
 
@@ -127,8 +127,8 @@ struct FintrackTabBar: View {
             VStack(spacing: 3) {
                 Image(systemName: tab.symbol)
                     .symbolVariant(.none)
-                    .font(.system(size: 20, weight: on ? .semibold : .regular))
-                    .frame(height: 24)
+                    .font(.system(size: 18, weight: on ? .semibold : .regular))
+                    .frame(height: 22)
                 Text(tab.title).font(.system(size: 10, weight: on ? .semibold : .medium))
             }
             .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
@@ -147,9 +147,9 @@ struct FintrackTabBar: View {
             select(.add)
         } label: {
             Image(systemName: "plus")
-                .font(.system(size: 22, weight: .bold))
+                .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(.black)
-                .frame(width: 48, height: 48)
+                .frame(width: 44, height: 44)
                 .background(Circle().fill(Color.white))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())

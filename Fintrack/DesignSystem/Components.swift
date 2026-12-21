@@ -134,7 +134,7 @@ struct PrivacyToggle: View {
             Image(systemName: privacy ? "eye.slash.fill" : "eye.fill")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(privacy ? Theme.accent : Theme.textSecondary)
-                .frame(width: 38, height: 38)
+                .frame(width: 34, height: 34)
                 .background(Theme.elevated, in: Circle())
                 .contentTransition(.symbolEffect(.replace))
         }

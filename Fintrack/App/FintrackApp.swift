@@ -16,6 +16,9 @@ struct FintrackApp: App {
             RootView()
                 .environment(toasts)
                 .preferredColorScheme(.dark)
+                // One step smaller than iOS's default text size, so the app
+                // doesn't look zoomed. Smaller settings are still honoured.
+                .dynamicTypeSize(...DynamicTypeSize.medium)
                 .tint(Theme.accent)
         }
         .modelContainer(container)

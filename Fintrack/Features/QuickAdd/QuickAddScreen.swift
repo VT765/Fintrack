@@ -80,7 +80,7 @@ struct QuickAddScreen: View {
     }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             header
             KindSwitcher(kind: $model.kind, namespace: ns)
             amountDisplay
@@ -178,7 +178,7 @@ struct QuickAddScreen: View {
             if !isMainScreen {
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 15, weight: .bold))
-                        .frame(width: 38, height: 38).background(Theme.elevated, in: Circle())
+                        .frame(width: 34, height: 34).background(Theme.elevated, in: Circle())
                 }
                 .buttonStyle(PressableStyle())
                 Text(draft == nil ? "Edit entry" : "Bank entry").font(.headline)
@@ -186,10 +186,10 @@ struct QuickAddScreen: View {
                 HStack(spacing: 8) {
                     Circle().fill(Theme.brandGradient).frame(width: 8, height: 8)
                     Text("Today").font(.subheadline.weight(.medium)).foregroundStyle(Theme.textSecondary)
-                    AmountText(paise: todaySpent, size: 15, weight: .bold)
+                    AmountText(paise: todaySpent, size: 14, weight: .bold)
                 }
-                .padding(.horizontal, 14)
-                .frame(height: 38)
+                .padding(.horizontal, 12)
+                .frame(height: 34)
                 .background(Theme.elevated, in: Capsule())
             }
             Spacer()
@@ -197,7 +197,7 @@ struct QuickAddScreen: View {
                 Button(role: .destructive) { deleteEditing() } label: {
                     Image(systemName: "trash").font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(Theme.red)
-                        .frame(width: 38, height: 38).background(Theme.elevated, in: Circle())
+                        .frame(width: 34, height: 34).background(Theme.elevated, in: Circle())
                 }
                 .buttonStyle(PressableStyle())
             }
@@ -212,15 +212,16 @@ struct QuickAddScreen: View {
     private var amountDisplay: some View {
         VStack(spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text("₹")
-                    .font(Theme.Font.amount(34, weight: .medium))
-                    .foregroundStyle(Theme.textSecondary)
+                rupee
                 Text(bigAmount)
-                    .font(Theme.Font.amount(66, weight: .bold))
+                    .font(Theme.Font.amount(58, weight: .bold))
                     .foregroundStyle(model.calc.isEmpty ? Theme.textTertiary : Theme.color(for: model.kind))
                     .contentTransition(.numericText())
                     .lineLimit(1)
                     .minimumScaleFactor(0.4)
+                // A hidden twin of the ₹ on the right, so the number itself
+                // sits in the middle of the screen, not the ₹ and number together.
+                rupee.hidden()
             }
             .animation(Theme.Motion.snappy, value: model.calc.expression)
             .accessibilityElement(children: .combine)
@@ -229,9 +230,15 @@ struct QuickAddScreen: View {
             subtitleLine
         }
         .frame(maxWidth: .infinity)
-        .frame(minHeight: 96)
-        .padding(.horizontal, 48)
+        .frame(minHeight: 86)
+        .padding(.horizontal, 24)
         .animation(Theme.Motion.snappy, value: model.tagIds)
+    }
+
+    private var rupee: some View {
+        Text("₹")
+            .font(Theme.Font.amount(30, weight: .medium))
+            .foregroundStyle(Theme.textSecondary)
     }
 
     /// One line under the amount: #tag chips, then the expression (while
