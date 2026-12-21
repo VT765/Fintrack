@@ -92,7 +92,7 @@ struct QuickAddScreen: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
-        .padding(.bottom, 26)
+        .padding(.bottom, 10)
         .background(Theme.background)
         .animation(Theme.Motion.spring, value: model.kind)
         .animation(Theme.Motion.spring, value: model.creditType)
@@ -192,12 +192,6 @@ struct QuickAddScreen: View {
         .frame(maxWidth: .infinity)
         .frame(minHeight: 96)
         .padding(.horizontal, 48)
-        .overlay(alignment: .leading) {
-            if model.kind != .transfer {
-                TagButton(count: model.tagIds.count) { showTags = true }
-                    .transition(.opacity)
-            }
-        }
         .overlay(alignment: .trailing) {
             CalculatorToggle(isOn: $showOperators)
         }
@@ -301,6 +295,19 @@ struct QuickAddScreen: View {
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel(model.note.isEmpty ? "Add note" : "Note, \(model.note)")
+
+            if model.kind != .transfer {
+                Button {
+                    Haptics.select()
+                    showTags = true
+                } label: {
+                    let n = model.tagIds.count
+                    MetaSegment(symbol: "number", title: n == 0 ? "Tags" : n == 1 ? "1 tag" : "\(n) tags", dimmed: n == 0)
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel("Tags")
+                .accessibilityValue(model.tagIds.isEmpty ? "None" : "\(model.tagIds.count)")
+            }
         }
     }
 

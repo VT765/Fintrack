@@ -392,19 +392,13 @@ private struct DraftRow: View {
                 Section("Category") {
                     ForEach(choices) { c in
                         Button { onCategory(c.id) } label: {
-                            if c.id == lookup.root(draft.categoryId)?.id {
-                                Label("\(c.icon) \(c.name)", systemImage: "checkmark")
-                            } else {
-                                Text("\(c.icon) \(c.name)")
-                            }
+                            Label(c.symbolName == nil ? "\(c.icon) \(c.name)" : c.name,
+                                  systemImage: c.id == lookup.root(draft.categoryId)?.id ? "checkmark" : (c.symbolName ?? "circle"))
                         }
                     }
                 }
             } label: {
-                Text(category?.icon ?? "✨")
-                    .font(.system(size: 18))
-                    .frame(width: 36, height: 36)
-                    .background(Theme.elevated, in: Circle())
+                CategoryBadge(icon: category?.icon ?? CategoryIcon.fallback, color: category?.colorHex ?? 0x8E8E93, size: 36)
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "chevron.down.circle.fill")
                             .font(.system(size: 12))

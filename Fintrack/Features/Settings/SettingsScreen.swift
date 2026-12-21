@@ -240,6 +240,7 @@ struct CategoriesSettings: View {
     @State private var side: CategorySide = .debit
     @State private var adding = false
     @State private var addingSubTo: Category?
+    @State private var editingCategory: Category?
 
     var body: some View {
         let roots = categories.filter { $0.side == side && $0.parentId == nil }
@@ -270,6 +271,10 @@ struct CategoriesSettings: View {
                     }
                     .swipeActions(edge: .leading) {
                         Button(c.pinned ? "Unpin" : "Pin") { c.pinned.toggle(); try? context.save() }.tint(Theme.accent)
+                        Button("Edit") { editingCategory = c }.tint(Theme.textTertiary)
+                    }
+                    .contextMenu {
+                        Button { editingCategory = c } label: { Label("Edit icon and colour", systemImage: "paintbrush") }
                     }
                     .swipeActions(edge: .trailing) {
                         Button("Archive") { archive(c) }.tint(Theme.orange)
@@ -284,7 +289,7 @@ struct CategoriesSettings: View {
             if !archived.isEmpty {
                 Section("Archived") {
                     ForEach(archived) { c in
-                        HStack { Text("\(c.icon) \(c.name)"); Spacer() }
+                        HStack(spacing: 12) { CategoryBadge(icon: c.icon, color: c.colorHex, size: 30); Text(c.name); Spacer() }
                             .opacity(0.6)
                             .swipeActions { Button("Restore") { c.archivedAt = nil; try? context.save() }.tint(Theme.green) }
                     }
@@ -302,6 +307,9 @@ struct CategoriesSettings: View {
         }
         .sheet(isPresented: $adding) {
             CategoryEditor(side: side, parent: nil, nextOrder: roots.count).presentationBackground(Theme.surface)
+        }
+        .sheet(item: $editingCategory) { c in
+            CategoryEditor(side: side, parent: nil, nextOrder: 0, editing: c).presentationBackground(Theme.surface)
         }
         .sheet(item: $addingSubTo) { p in
             CategoryEditor(side: side, parent: p, nextOrder: 99).presentationBackground(Theme.surface)
@@ -326,13 +334,16 @@ struct CategoryEditor: View {
     let side: CategorySide
     let parent: Category?
     let nextOrder: Int
+    /// An existing top-level category to edit (name, icon, colour); nil makes a new one.
+    var editing: Category? = nil
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Query private var allCategories: [Category]
     @State private var name = ""
-    @State private var icon = "🏷️"
+    @State private var icon = "tag"
     @State private var color = 0xCFBA94
 
-    private let icons = ["🏷️", "☕️", "🍕", "🚌", "⛽️", "🎮", "🐶", "👶", "🏋️", "✈️", "🎓", "💐", "🧴", "📦", "🧹", "🎵", "🍺", "🏥", "📱", "🧾"]
+    private let icons = CategoryIcon.choices
     private let colors = [0xCFBA94, 0x6DB892, 0x0A84FF, 0x5E5CE6, 0xBF5AF2, 0xFF375F, 0xFF453A, 0xFF9F0A, 0xFFD60A, 0x64D2FF, 0xAC8E68, 0xF2E8D5]
 
     var body: some View {
@@ -343,10 +354,14 @@ struct CategoryEditor: View {
                     Section("Icon") {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 10) {
                             ForEach(icons, id: \.self) { i in
-                                Text(i).font(.title2)
+                                CategoryGlyph(icon: i, tint: icon == i ? Theme.categoryIcon(color) : Theme.textSecondary, size: 20)
                                     .frame(width: 44, height: 44)
-                                    .background(icon == i ? Theme.category(color, opacity: 0.3) : .clear, in: RoundedRectangle(cornerRadius: 12))
+                                    .background(icon == i ? Theme.categoryIcon(color, opacity: 0.18) : .clear, in: RoundedRectangle(cornerRadius: 12))
+                                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(icon == i ? Theme.categoryIcon(color) : .clear, lineWidth: 1.5))
+                                    .contentShape(Rectangle())
                                     .onTapGesture { icon = i; Haptics.select() }
+                                    .accessibilityLabel(i.replacingOccurrences(of: ".", with: " "))
+                                    .accessibilityAddTraits(icon == i ? [.isButton, .isSelected] : .isButton)
                             }
                         }
                     }
@@ -362,12 +377,28 @@ struct CategoryEditor: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .navigationTitle(parent == nil ? "New category" : "New sub-category")
+            .navigationTitle(editing != nil ? "Edit category" : parent == nil ? "New category" : "New sub-category")
+            .onAppear {
+                guard let editing else { return }
+                name = editing.name; color = editing.colorHex
+                icon = CategoryIcon.isSymbol(editing.icon) ? editing.icon : (CategoryIcon.symbol(forEmoji: editing.icon) ?? "tag")
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") {
+                    Button(editing == nil ? "Add" : "Save") {
+                        if let editing {
+                            // Sub-categories share their parent's icon and colour.
+                            editing.name = name.trimmingCharacters(in: .whitespaces)
+                            for c in allCategories where c.id == editing.id || c.parentId == editing.id {
+                                c.icon = icon; c.colorHex = color
+                            }
+                            try? context.save()
+                            Haptics.success()
+                            dismiss()
+                            return
+                        }
                         let c = Category(name: name.trimmingCharacters(in: .whitespaces), side: side,
                                          icon: parent?.icon ?? icon, colorHex: parent?.colorHex ?? color,
                                          parentId: parent?.id, sortOrder: nextOrder)

@@ -91,10 +91,10 @@ struct InsightsScreen: View {
         let totals = scope == .mine ? Ledger.spending(ranged, by: key) : Ledger.moneyOut(ranged, by: key)
         return totals.map { id, amount in
             if id == Self.writtenOff {
-                return Slice(id: id, name: "Written off", icon: "✅", color: Theme.textTertiary, amount: amount)
+                return Slice(id: id, name: "Written off", icon: "checkmark.circle", color: Theme.textTertiary, amount: amount)
             }
             let c = byId[id]
-            return Slice(id: id, name: c?.name ?? "Uncategorised", icon: c?.icon ?? "✨",
+            return Slice(id: id, name: c?.name ?? "Uncategorised", icon: c?.icon ?? CategoryIcon.fallback,
                          color: Theme.category(c?.colorHex ?? 0x8E8E93), amount: amount)
         }
         .sorted { $0.amount > $1.amount }
@@ -173,7 +173,9 @@ struct InsightsScreen: View {
                         .frame(height: 220)
 
                         VStack(spacing: 4) {
-                            Text(highlighted.map { "\($0.icon) \($0.name)" } ?? scope.title)
+                            Group {
+                                if let h = highlighted { CategoryLabel(icon: h.icon, name: h.name, tint: h.color) } else { Text(scope.title) }
+                            }
                                 .font(.caption.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                                 .lineLimit(1)
                             AmountText(paise: highlighted?.amount ?? total, size: 24, weight: .bold)
@@ -183,8 +185,7 @@ struct InsightsScreen: View {
                     VStack(spacing: 10) {
                         ForEach(slices.prefix(6)) { s in
                             HStack(spacing: 10) {
-                                CategoryBadge(icon: s.icon, color: 0, size: 30)
-                                    .background(s.color.opacity(0.2), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                CategoryBadge(icon: s.icon, color: 0, size: 30, tint: s.color)
                                 Text(s.name).font(.subheadline)
                                 Spacer()
                                 Text(total > 0 ? "\(Int((Double(s.amount) / Double(total) * 100).rounded()))%" : "")

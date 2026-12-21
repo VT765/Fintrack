@@ -91,13 +91,12 @@ struct CategoryTile: View {
     var selected: Bool
 
     var body: some View {
-        let color = Theme.category(category.colorHex)
+        let color = Theme.categoryIcon(category.colorHex)
         VStack(spacing: 6) {
             ZStack(alignment: .topTrailing) {
-                Text(category.icon)
-                    .font(.system(size: 26))
+                CategoryGlyph(icon: category.icon, tint: color, size: 24)
                     .frame(width: 56, height: 56)
-                    .background(color.opacity(selected ? 0.32 : 0.12),
+                    .background(color.opacity(selected ? 0.3 : 0.14),
                                 in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .strokeBorder(selected ? color : .clear, lineWidth: 2))
@@ -208,7 +207,7 @@ struct TransferPicker: View {
     }
 }
 
-// MARK: - Meta bar (date · account · note)
+// MARK: - Meta bar (date · account · note · tags)
 
 /// One segment of the full-width meta bar: icon and title, centred.
 struct MetaSegment: View {
@@ -277,38 +276,6 @@ struct DateSheet: View {
 
 // MARK: - Tags under the amount
 
-/// The leading button beside the amount: opens the tag picker.
-struct TagButton: View {
-    let count: Int
-    let action: () -> Void
-
-    var body: some View {
-        Button {
-            Haptics.select()
-            action()
-        } label: {
-            Image(systemName: "number")
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(count > 0 ? Color.black : Theme.textPrimary)
-                .frame(width: 40, height: 40)
-                .background(count > 0 ? Color.white : Theme.elevated, in: Circle())
-                .overlay(alignment: .topTrailing) {
-                    if count > 1 {
-                        Text("\(count)")
-                            .font(.system(size: 10, weight: .heavy))
-                            .foregroundStyle(.white)
-                            .frame(width: 16, height: 16)
-                            .background(Theme.accentDeep, in: Circle())
-                            .offset(x: 3, y: -3)
-                    }
-                }
-        }
-        .buttonStyle(PressableStyle())
-        .accessibilityLabel("Tags")
-        .accessibilityValue(count == 0 ? "None" : "\(count)")
-    }
-}
-
 /// Small #tag chips; tap one to remove it.
 struct TagChips: View {
     let names: [(id: UUID, name: String)]
@@ -370,14 +337,13 @@ struct Keypad: View {
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                GridRow { digit(7); digit(8); digit(9); backspaceKey }
-                GridRow { digit(4); digit(5); digit(6); key(Text("00"), .doubleZero, label: "Double zero") }
-                GridRow { digit(1); digit(2); digit(3); key(Text("."), .dot, label: "Decimal point") }
-                GridRow {
-                    digit(0).gridCellColumns(2)
-                    saveKey.gridCellColumns(2)
-                }
+            // 7 8 9 ⌫ / 4 5 6 . / 1 2 3 Save / 0 0 0 Save: 0 spans three keys and
+            // Save is one tall key covering the last two rows.
+            KeypadLayout(spacing: 8, keyHeight: keyHeight) {
+                digit(7); digit(8); digit(9); backspaceKey
+                digit(4); digit(5); digit(6); key(Text("."), .dot, label: "Decimal point")
+                digit(1); digit(2); digit(3); saveKey
+                digit(0)
             }
         }
         .animation(Theme.Motion.spring, value: showOperators)
@@ -430,19 +396,49 @@ struct Keypad: View {
 
     private var saveKey: some View {
         Button(action: onSave) {
-            VStack(spacing: 1) {
-                Text(saveTitle).font(.system(size: 18, weight: .bold, design: .rounded))
-                Text(saveSubtitle).font(.system(size: 11, weight: .semibold)).lineLimit(1).opacity(0.75)
+            VStack(spacing: 4) {
+                Image(systemName: "checkmark").font(.system(size: 20, weight: .bold))
+                Text(saveTitle).font(.system(size: 17, weight: .bold, design: .rounded))
+                Text(saveSubtitle).font(.system(size: 10, weight: .semibold))
+                    .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8).opacity(0.75)
+                    .padding(.horizontal, 4)
             }
             .foregroundStyle(.black)
-            .frame(maxWidth: .infinity)
-            .frame(height: keyHeight)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(saveTint.opacity(canSave ? 1 : 0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .animation(Theme.Motion.spring, value: saveTint)
         }
         .buttonStyle(KeyStyle(scale: 0.95))
         .accessibilityLabel("\(saveTitle), \(saveSubtitle)")
         .accessibilityIdentifier("saveButton")
+    }
+}
+
+/// Places the 13 keys of the pad on a 4-column grid: three full rows, then
+/// 1 2 3 with a tall Save key on the right (rows 3–4), and a 0 key spanning
+/// the first three columns of the last row.
+struct KeypadLayout: Layout {
+    var spacing: CGFloat
+    var keyHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: proposal.width ?? 320, height: keyHeight * 4 + spacing * 3)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let col = (bounds.width - spacing * 3) / 4
+        func frame(_ c: Int, _ r: Int, cols: Int = 1, rows: Int = 1) -> CGRect {
+            CGRect(x: bounds.minX + CGFloat(c) * (col + spacing), y: bounds.minY + CGFloat(r) * (keyHeight + spacing),
+                   width: col * CGFloat(cols) + spacing * CGFloat(cols - 1),
+                   height: keyHeight * CGFloat(rows) + spacing * CGFloat(rows - 1))
+        }
+        let frames = (0..<8).map { frame($0 % 4, $0 / 4) }      // 7 8 9 ⌫ 4 5 6 .
+            + [frame(0, 2), frame(1, 2), frame(2, 2)]            // 1 2 3
+            + [frame(3, 2, rows: 2)]                              // Save
+            + [frame(0, 3, cols: 3)]                              // 0
+        for (view, f) in zip(subviews, frames) {
+            view.place(at: f.origin, proposal: ProposedViewSize(f.size))
+        }
     }
 }
 

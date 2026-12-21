@@ -304,7 +304,7 @@ struct EntryRow: View {
             Image(systemName: "arrow.uturn.left").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.green)
                 .frame(width: 42, height: 42).background(Theme.green.opacity(0.15), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
         default:
-            CategoryBadge(icon: root?.icon ?? "✨", color: root?.colorHex ?? 0x8E8E93, size: 42)
+            CategoryBadge(icon: root?.icon ?? CategoryIcon.fallback, color: root?.colorHex ?? 0x8E8E93, size: 42)
         }
     }
 
@@ -389,7 +389,7 @@ struct FilterSheet: View {
                     }
                     group("Category") {
                         ForEach(categories) { c in
-                            PillChip(title: "\(c.icon) \(c.name)", selected: filter.categoryId == c.id, tint: Theme.category(c.colorHex)) {
+                            PillChip(title: c.symbolName == nil ? "\(c.icon) \(c.name)" : c.name, symbol: c.symbolName, selected: filter.categoryId == c.id, tint: Theme.category(c.colorHex)) {
                                 filter.categoryId = filter.categoryId == c.id ? nil : c.id
                             }
                         }

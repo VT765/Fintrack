@@ -74,15 +74,18 @@ struct PressableStyle: ButtonStyle {
     }
 }
 
+/// A category's icon: a line symbol in the category colour on a soft tile of the same colour.
 struct CategoryBadge: View {
     let icon: String
     let color: Int
     var size: CGFloat = 40
+    /// Overrides the colour from `color` (Insights passes the slice colour).
+    var tint: Color? = nil
     var body: some View {
-        Text(icon)
-            .font(.system(size: size * 0.5))
+        let c = tint ?? Theme.categoryIcon(color)
+        CategoryGlyph(icon: icon, tint: c, size: size * 0.46)
             .frame(width: size, height: size)
-            .background(Theme.category(color, opacity: 0.18), in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
+            .background(c.opacity(0.16), in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
     }
 }
 

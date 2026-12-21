@@ -28,6 +28,7 @@ enum DataUpgrade {
         ensureTagGroups(ctx)
         assignGroups(ctx, groups: groups)
         upgradeEntries(ctx)
+        Seed.migrateIcons(ctx)
         try? ctx.save()
     }
 

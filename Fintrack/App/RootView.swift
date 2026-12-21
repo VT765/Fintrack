@@ -15,8 +15,8 @@ enum AppTab: Hashable, CaseIterable {
 
     var symbol: String {
         switch self {
-        case .history: "list.bullet.rectangle.portrait"
-        case .dues: "arrow.left.arrow.right.circle"
+        case .history: "clock"
+        case .dues: "person.2"
         case .add: "plus"
         case .insights: "chart.pie"
         case .profile: "person.crop.circle"
@@ -43,18 +43,20 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            VStack(spacing: 0) {
+            // The bar floats over the screens; each screen keeps room for it at the
+            // bottom, so lists scroll under the bar and stop just above it.
+            ZStack(alignment: .bottom) {
                 TabView(selection: $router.tab) {
-                    Tab(value: AppTab.history) { HistoryScreen().toolbar(.hidden, for: .tabBar) }
-                    Tab(value: AppTab.dues) { DuesScreen().toolbar(.hidden, for: .tabBar) }
-                    Tab(value: AppTab.add) { QuickAddScreen(onSaved: {}).toolbar(.hidden, for: .tabBar) }
-                    Tab(value: AppTab.insights) { InsightsScreen().toolbar(.hidden, for: .tabBar) }
-                    Tab(value: AppTab.profile) { ProfileScreen().toolbar(.hidden, for: .tabBar) }
+                    Tab(value: AppTab.history) { HistoryScreen().barRoom() }
+                    Tab(value: AppTab.dues) { DuesScreen().barRoom() }
+                    Tab(value: AppTab.add) { QuickAddScreen(onSaved: {}).barRoom() }
+                    Tab(value: AppTab.insights) { InsightsScreen().barRoom() }
+                    Tab(value: AppTab.profile) { ProfileScreen().barRoom() }
                 }
                 FintrackTabBar(selection: $router.tab)
             }
             .overlay(alignment: .bottom) {
-                ToastView().padding(.bottom, 96)
+                ToastView().padding(.bottom, FintrackTabBar.room + 12)
             }
 
             if showSplash {
@@ -77,25 +79,36 @@ struct RootView: View {
     }
 }
 
-/// Custom bottom bar: History · Dues · Add (large, raised) · Insights · Profile.
+extension View {
+    /// Hides the system tab bar and keeps space at the bottom for the floating bar.
+    func barRoom() -> some View {
+        toolbar(.hidden, for: .tabBar)
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: FintrackTabBar.room) }
+    }
+}
+
+/// Floating pill bar: History · Dues · Add · Insights · Profile. Line icons;
+/// the selected tab is white and the rest grey. Add is a flat white circle
+/// inside the pill (no glow, not raised).
 struct FintrackTabBar: View {
     @Binding var selection: AppTab
 
+    static let height: CGFloat = 64
+    /// Space each screen keeps clear at the bottom: the pill plus its gap.
+    static let room: CGFloat = height + 8
+
     var body: some View {
-        HStack(alignment: .bottom, spacing: 0) {
+        HStack(spacing: 0) {
             ForEach(AppTab.allCases, id: \.self) { tab in
                 if tab == .add { addButton } else { item(tab) }
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
-        .background {
-            Rectangle()
-                .fill(Theme.surface)
-                .overlay(alignment: .top) { Rectangle().fill(Theme.separator).frame(height: 1) }
-                .ignoresSafeArea(edges: .bottom)
-        }
+        .padding(.horizontal, 6)
+        .frame(height: Self.height)
+        .background(Theme.surface, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.separator, lineWidth: 1))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 2)
     }
 
     private func item(_ tab: AppTab) -> some View {
@@ -103,16 +116,17 @@ struct FintrackTabBar: View {
         return Button {
             select(tab)
         } label: {
-            VStack(spacing: 4) {
+            VStack(spacing: 3) {
                 Image(systemName: tab.symbol)
-                    .symbolVariant(on ? .fill : .none)
-                    .font(.system(size: 21, weight: on ? .semibold : .regular))
-                    .frame(height: 26)
-                Text(tab.title).font(.system(size: 11, weight: on ? .semibold : .medium))
+                    .symbolVariant(.none)
+                    .font(.system(size: 20, weight: on ? .semibold : .regular))
+                    .frame(height: 24)
+                Text(tab.title).font(.system(size: 10, weight: on ? .semibold : .medium))
             }
             .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
+            .animation(Theme.Motion.snappy, value: on)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tab.title)
@@ -124,24 +138,15 @@ struct FintrackTabBar: View {
         return Button {
             select(.add)
         } label: {
-            VStack(spacing: 4) {
-                Image(systemName: "plus")
-                    .font(.system(size: 26, weight: .bold))
-                    .foregroundStyle(.black)
-                    .frame(width: 60, height: 60)
-                    .background(Circle().fill(Color.white))
-                    .overlay(Circle().strokeBorder(Theme.background, lineWidth: 4).padding(-4))
-                    .shadow(color: .white.opacity(on ? 0.25 : 0.12), radius: on ? 14 : 8)
-                    .scaleEffect(on ? 1.04 : 1)
-                    .padding(.top, -26)
-                Text("Add").font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-            .animation(Theme.Motion.bouncy, value: on)
+            Image(systemName: "plus")
+                .font(.system(size: 22, weight: .bold))
+                .foregroundStyle(.black)
+                .frame(width: 48, height: 48)
+                .background(Circle().fill(Color.white))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(KeyStyle(scale: 0.92))
+        .buttonStyle(KeyStyle(scale: 0.9))
         .accessibilityLabel("Add")
         .accessibilityAddTraits(on ? [.isSelected] : [])
     }

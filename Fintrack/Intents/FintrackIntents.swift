@@ -12,7 +12,10 @@ nonisolated struct CategoryEntity: AppEntity {
     let icon: String
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(icon) \(name)")
+        // Icons are SF Symbol names now; an old emoji icon stays in the title.
+        icon.unicodeScalars.allSatisfy(\.isASCII)
+            ? DisplayRepresentation(title: "\(name)", image: .init(systemName: icon))
+            : DisplayRepresentation(title: "\(icon) \(name)")
     }
 }
 

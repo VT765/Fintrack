@@ -7,3 +7,6 @@ build/
 .swiftpm/
 FintrackCore/Package.resolved
 .env*
+
+# Personal spreadsheets made for import (real money data, keep out of git)
+imports/
