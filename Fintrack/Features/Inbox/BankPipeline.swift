@@ -182,6 +182,18 @@ enum BankPipeline {
         UNUserNotificationCenter.current().add(request)
     }
 
+    /// The automation ran without the message: its Message field isn't
+    /// linked to Shortcut Input. Logged, and said in a notification.
+    static func notLinked() {
+        BankInbox.shared.reload()
+        BankInbox.shared.record("(no message)", "Not linked: set Message to Shortcut Input", skip: true)
+        let content = UNMutableNotificationContent()
+        content.title = "Fintrack didn't get the message"
+        content.body = "Open Shortcuts → Automation, tap the Fintrack action's Message and choose Shortcut Input."
+        content.sound = .default
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "bank-not-linked", content: content, trigger: nil))
+    }
+
     /// Asks once for permission to show "Review in Fintrack".
     static func askForNotifications() async -> Bool {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])) ?? false

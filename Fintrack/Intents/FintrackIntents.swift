@@ -253,7 +253,9 @@ struct ReviewBankMessageIntent: AppIntent {
     @Parameter(title: "Message", description: "The text of the bank SMS or email",
                inputOptions: String.IntentInputOptions(multiline: true),
                inputConnectionBehavior: .connectToPreviousIntentResult)
-    var message: String
+    /// Optional so Shortcuts never stops to ask for it: an automation that runs
+    /// by itself can't answer. When it's missing, Fintrack says how to link it.
+    var message: String?
 
     static var parameterSummary: some ParameterSummary {
         Summary("Add \(\.$message) to Fintrack")
@@ -261,6 +263,10 @@ struct ReviewBankMessageIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
+        guard let message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            BankPipeline.notLinked()
+            return .result(dialog: "No message reached Fintrack. Edit the automation and set Message to Shortcut Input.")
+        }
         switch BankPipeline.receive(message, in: Store.container.mainContext) {
         case .logged(let e, let account):
             return .result(dialog: "Logged \(Money.format(e.amount)) to \(account).")
