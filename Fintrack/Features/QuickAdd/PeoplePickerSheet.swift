@@ -19,14 +19,14 @@ struct PaidForRow: View {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        chip(on: paidFor == .me, tint: .white, action: onMe) {
+                        chip(on: paidFor == .me, action: onMe) {
                             Image(systemName: "person.fill").font(.system(size: 10, weight: .bold))
                             Text("Me")
                         }
                         .accessibilityLabel("Paid for me")
                         ForEach(recent) { p in
                             let on = paidFor == .person(p.id)
-                            chip(on: on, tint: Theme.color(for: personMode), action: { onPerson(p) }) {
+                            chip(on: on, action: { onPerson(p) }) {
                                 if p.kind == .company { Image(systemName: "briefcase.fill").font(.system(size: 10, weight: .bold)) }
                                 // Long names end in "…" instead of being cut off.
                                 Text(p.name)
@@ -34,7 +34,8 @@ struct PaidForRow: View {
                                     .frame(maxWidth: on ? 84 : 104)
                                 if on {
                                     Image(systemName: personMode.symbol).font(.system(size: 10, weight: .heavy))
-                                    Text(personMode.title).font(.system(size: 11, weight: .bold)).opacity(0.75)
+                                        .contentTransition(.symbolEffect(.replace))
+                                    Text(personMode.title).font(.system(size: 11, weight: .bold))
                                 }
                             }
                             .id(p.id)
@@ -42,36 +43,34 @@ struct PaidForRow: View {
                             .accessibilityHint(on ? "Double tap to switch pays back or treat" : "")
                         }
                     }
-                    .padding(.horizontal, 2)
+                    // Room for the chosen chip's sides, which stick out past it.
+                    .padding(.trailing, Theme.depth)
+                    .padding(.vertical, 5)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                // Chips that run past the edge fade out instead of being sliced.
-                .mask {
-                    HStack(spacing: 0) {
-                        Rectangle()
-                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 32)
-                    }
-                }
+                .fadesAtEdges()
                 .onChange(of: paidFor) {
                     if case .person(let id) = paidFor { withAnimation { proxy.scrollTo(id, anchor: .center) } }
                 }
             }
-            chip(on: paidFor == .split, tint: Theme.color(for: .paysBack), action: onSplit) {
+            chip(on: paidFor == .split, action: onSplit) {
                 Image(systemName: "person.3.fill").font(.system(size: 10, weight: .bold))
                 Text(paidFor == .split ? "Split \(splitCount)" : "Split")
             }
             .accessibilityLabel(paidFor == .split ? "Split between \(splitCount)" : "Split")
-            chip(on: false, tint: .white, action: onMore) {
+            chip(on: false, action: onMore) {
                 Text("More")
             }
             .accessibilityLabel("More people")
         }
-        .frame(height: 38)
+        // Drawn 38 points high, touchable over 44.
+        .frame(height: 44)
+        .padding(.vertical, -3)
         .animation(Theme.Motion.spring, value: paidFor)
         .animation(Theme.Motion.spring, value: personMode)
     }
 
-    private func chip<L: View>(on: Bool, tint: Color, action: @escaping () -> Void,
+    private func chip<L: View>(on: Bool, action: @escaping () -> Void,
                                @ViewBuilder label: () -> L) -> some View {
         Button {
             Haptics.select()
@@ -80,14 +79,11 @@ struct PaidForRow: View {
             HStack(spacing: 5) { label() }
                 .font(.system(size: 13, weight: on ? .bold : .medium))
                 .lineLimit(1)
-                .foregroundStyle(on ? Color.black : Theme.textPrimary)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, 11)
                 .frame(height: 34)
-                .background(on ? tint : Theme.surface, in: Capsule())
-                .overlay(Capsule().strokeBorder(on ? .clear : Theme.separator))
                 .contentTransition(.interpolate)
         }
-        .buttonStyle(PressableStyle())
+        .buttonStyle(ChipStyle(selected: on))
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
@@ -119,71 +115,63 @@ struct PeoplePickerSheet: View {
     private var activeGroups: [PeopleGroup] { groups.filter { $0.archivedAt == nil } }
 
     var body: some View {
-        NavigationStack {
-            List {
+        SheetPage(title: mode == .split ? "Split with" : "Paid for", action: splitAction,
+                  enabled: splitValid, problem: splitProblem, perform: confirmSplit) {
+            SheetForm {
                 if mode == .split { splitHeader }
 
                 ForEach(activeGroups) { g in
                     let list = people.filter { $0.groupId == g.id && $0.archivedAt == nil }
                     if !list.isEmpty {
                         Section {
-                            ForEach(list) { p in
-                                Button { tap(p) } label: { row(p) }
-                                    .listRowBackground(Theme.elevated)
-                            }
+                            ForEach(list) { p in row(p) }
                         } header: {
-                            Label(g.name, systemImage: g.symbol)
-                        } footer: {
-                            Text(g.paysBackByDefault ? "Usually pays you back" : "Usually your treat")
+                            GroupHeading(name: g.name, symbol: g.symbol, paysBack: g.paysBackByDefault)
                         }
                     }
                 }
                 let ungrouped = people.filter { p in p.archivedAt == nil && !activeGroups.contains { $0.id == p.groupId } }
                 if !ungrouped.isEmpty {
-                    Section("Others") {
-                        ForEach(ungrouped) { p in
-                            Button { tap(p) } label: { row(p) }
-                                .listRowBackground(Theme.elevated)
-                        }
-                    }
+                    Section(caps: "Others") { ForEach(ungrouped) { p in row(p) } }
                 }
-
-                Section("Add someone") {
-                    HStack {
-                        Image(systemName: "plus.circle.fill").foregroundStyle(Theme.accent)
-                        TextField("Name", text: $newName)
-                            .submitLabel(.done)
-                            .onSubmit(addNew)
-                        Menu {
-                            ForEach(activeGroups) { g in
-                                Button { newGroupId = g.id } label: { Label(g.name, systemImage: g.symbol) }
-                            }
-                        } label: {
-                            Text(activeGroups.first { $0.id == newGroupId }?.name ?? "Group")
-                                .font(.subheadline.weight(.semibold))
-                        }
-                        if !newName.trimmingCharacters(in: .whitespaces).isEmpty {
-                            Button("Add", action: addNew).font(.subheadline.weight(.bold))
-                        }
-                    }
-                    .listRowBackground(Theme.elevated)
-                }
-
-                if mode == .split, !picked.isEmpty { splitPreview }
-            }
-            .scrollContentBackground(.hidden)
-            .navigationTitle(mode == .split ? "Split with" : "Paid for")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                if mode == .split {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done", action: confirmSplit).disabled(!splitValid).fontWeight(.bold)
-                    }
-                }
+                Section(caps: "Add someone") { addRow.bareRow() }
             }
         }
         .onAppear(perform: start)
+    }
+
+    /// A new name, the group it goes in, and Add once there is a name.
+    private var addRow: some View {
+        let ready = !newName.trimmingCharacters(in: .whitespaces).isEmpty
+        return HStack(spacing: 8) {
+            FieldBox(prompt: "Name", text: $newName)
+                .submitLabel(.done)
+                .onSubmit(addNew)
+            Menu {
+                ForEach(activeGroups) { g in
+                    Button { newGroupId = g.id } label: { Label(g.name, systemImage: g.id == newGroupId ? "checkmark" : g.symbol) }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text(activeGroups.first { $0.id == newGroupId }?.name ?? "Group").lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(Theme.textTertiary)
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .fitsBox()
+                .padding(.horizontal, 12)
+                .frame(height: 48)
+                .overlay(Rectangle().strokeBorder(Theme.outline))
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Group for the new person")
+            if ready {
+                Button(action: addNew) { Text("Add").font(.subheadline.weight(.bold)).fitsBox().frame(width: 52, height: 45) }
+                    .buttonStyle(BlockStyle())
+                    .transition(.scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+            }
+        }
+        .animation(Theme.Motion.snappy, value: ready)
     }
 
     private func start() {
@@ -198,21 +186,57 @@ struct PeoplePickerSheet: View {
         }
     }
 
-    private func row(_ p: Person) -> some View {
-        HStack(spacing: 12) {
-            Avatar(name: p.name, kind: p.kind, size: 34)
-            Text(p.name).foregroundStyle(Theme.textPrimary)
-            Spacer()
-            if mode == .split {
-                Image(systemName: picked.contains(p.id) ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(picked.contains(p.id) ? Theme.accent : Theme.textTertiary)
-                    .contentTransition(.symbolEffect(.replace))
-            } else if model.paidFor == .person(p.id) {
-                Image(systemName: "checkmark").foregroundStyle(Theme.accent)
+    /// One person. In a split, everything about their share is in their own row.
+    @ViewBuilder private func row(_ p: Person) -> some View {
+        let on = mode == .split ? picked.contains(p.id) : model.paidFor == .person(p.id)
+        let share = on && mode == .split ? previewShares.first { $0.personId == p.id } : nil
+        HStack(spacing: 10) {
+            Button { tap(p) } label: {
+                HStack(spacing: 12) {
+                    if mode == .split { TickBox(on: on) }
+                    Avatar(name: p.name, kind: p.kind, size: 34)
+                    Text(p.name).foregroundStyle(Theme.textPrimary).nameLines()
+                    Spacer(minLength: 0)
+                    if mode == .single, on { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Theme.accent) }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableStyle())
+            .accessibilityAddTraits(on ? .isSelected : [])
+            if let share {
+                Button {
+                    Haptics.select()
+                    withAnimation(Theme.Motion.snappy) { modes[p.id] = share.mode == .paysBack ? .treat : .paysBack }
+                } label: {
+                    Text(share.mode.title).font(.caption.weight(.bold)).fitsBox().padding(.horizontal, 8).frame(height: 26)
+                }
+                .buttonStyle(BlockStyle(tone: .key, depth: 2))
+                .padding(8)
+                .contentShape(Rectangle())
+                .padding(-8)
+                .accessibilityLabel("\(p.name): \(share.mode.title). Switch")
+                shareAmount(share).frame(minWidth: custom ? 88 : 62, maxWidth: 88, alignment: .trailing).fixedSize(horizontal: !custom, vertical: false)
             }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits((mode == .split ? picked.contains(p.id) : model.paidFor == .person(p.id)) ? .isSelected : [])
+        .frame(minHeight: 34)
+    }
+
+    /// What someone's share comes to, or a field for it when shares are custom.
+    @ViewBuilder private func shareAmount(_ share: LedgerShare) -> some View {
+        if custom, let id = share.personId {
+            TextField("0", text: Binding(get: { customText[id] ?? "" }, set: { customText[id] = $0 }))
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .font(.callout.weight(.semibold))
+                .fitsBox()
+                .padding(.horizontal, 8)
+                .frame(height: 34)
+                .background(Theme.background)
+                .overlay(Rectangle().strokeBorder(Theme.outline).allowsHitTesting(false))
+                .accessibilityLabel("Share of \(people.first { $0.id == id }?.name ?? "this person")")
+        } else {
+            AmountText(paise: share.amount, size: 16, color: share.amount < 0 ? Theme.danger : Theme.textPrimary)
+        }
     }
 
     private func tap(_ p: Person) {
@@ -252,19 +276,36 @@ struct PeoplePickerSheet: View {
 
     // MARK: Split
 
-    private var splitHeader: some View {
+    @ViewBuilder private var splitHeader: some View {
         Section {
-            Picker("Split", selection: $custom.animation(Theme.Motion.spring)) {
-                Text("Equal").tag(false)
-                Text("Custom").tag(true)
-            }
-            .pickerStyle(.segmented)
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets())
-            Toggle("Include my share", isOn: $includeMe.animation(Theme.Motion.spring))
-                .listRowBackground(Theme.elevated)
+            SegmentSwitch(options: [false, true], selection: $custom) { $0 ? "Custom" : "Equal" }
+                .bareRow(bottom: 2)
         } footer: {
-            Text("Only your share counts as your spending. Tap Pays back / My treat on a person to switch it.")
+            Footnote(model.amount == 0 ? "Enter the total first; shares update by themselves."
+                                       : "Shares of \(Money.format(model.amount)). Only yours counts as your spending.")
+        }
+        Section {
+            HStack(spacing: 10) {
+                Button {
+                    Haptics.select()
+                    withAnimation(Theme.Motion.snappy) { includeMe.toggle() }
+                } label: {
+                    HStack(spacing: 12) {
+                        TickBox(on: includeMe)
+                        Image(systemName: "person.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(Tone.main.label)
+                            .frame(width: 34, height: 34)
+                            .background(Tone.main.color, in: Circle())
+                        Text("You").fontWeight(.semibold)
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel("Include my share")
+                .accessibilityAddTraits(includeMe ? .isSelected : [])
+                if includeMe, let mine = previewShares.first(where: { $0.personId == nil }) { shareAmount(mine) }
+            }
+            .frame(minHeight: 34)
         }
     }
 
@@ -284,50 +325,14 @@ struct PeoplePickerSheet: View {
         return model.amount == 0 || Validation.validShares(previewShares, total: model.amount) == nil
     }
 
-    private var splitPreview: some View {
-        Section {
-            ForEach(previewShares, id: \.personId) { s in
-                HStack(spacing: 10) {
-                    Text(s.personId.flatMap { id in people.first { $0.id == id }?.name } ?? "You")
-                        .fontWeight(s.personId == nil ? .bold : .regular)
-                        .lineLimit(1)
-                    if let id = s.personId {
-                        Button {
-                            Haptics.select()
-                            modes[id] = s.mode == .paysBack ? .treat : .paysBack
-                        } label: {
-                            Text(s.mode.title)
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(.black)
-                                .padding(.horizontal, 8).padding(.vertical, 4)
-                                .background(Theme.color(for: s.mode), in: Capsule())
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("\(s.mode.title), switch")
-                    }
-                    Spacer()
-                    if custom, let id = s.personId {
-                        TextField("0", text: Binding(get: { customText[id] ?? "" }, set: { customText[id] = $0 }))
-                            .keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
-                            .frame(width: 100)
-                            .font(Theme.Font.amount(17))
-                    } else {
-                        AmountText(paise: s.amount, size: 17, color: s.amount < 0 ? Theme.red : Theme.textPrimary)
-                    }
-                }
-                .listRowBackground(Theme.elevated)
-            }
-        } header: {
-            Text("Shares of \(Money.format(model.amount))")
-        } footer: {
-            if model.amount == 0 {
-                Text("Enter the total first; shares update automatically.")
-            } else if !splitValid {
-                Text(includeMe ? "Others' shares are more than the total." : "Shares must add up to \(Money.format(model.amount)).")
-                    .foregroundStyle(Theme.red)
-            }
-        }
+    private var splitAction: String? {
+        guard mode == .split else { return nil }
+        return picked.isEmpty ? "Choose people" : "Split between \(picked.count + (includeMe ? 1 : 0))"
+    }
+
+    private var splitProblem: String? {
+        guard mode == .split, !picked.isEmpty, !splitValid else { return nil }
+        return includeMe ? "The others' shares are more than the total." : "Shares must add up to \(Money.format(model.amount))."
     }
 
     private func confirmSplit() {
@@ -348,33 +353,26 @@ struct RepaymentPickerSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
-            List {
+        SheetPage(title: "Received back from") {
+            SheetForm {
                 ForEach(groups.filter { $0.archivedAt == nil }) { g in
                     let list = people.filter { $0.groupId == g.id && $0.archivedAt == nil }
                     if !list.isEmpty {
-                        Section {
-                            ForEach(list) { p in row(p) }
-                        } header: {
-                            Label(g.name, systemImage: g.symbol)
-                        }
+                        Section { ForEach(list) { p in row(p) } } header: { GroupHeading(name: g.name, symbol: g.symbol) }
                     }
                 }
                 if people.isEmpty {
                     Text("No people yet. Add someone from Debit → Paid for, or in Profile → Settings.")
                         .font(.subheadline).foregroundStyle(Theme.textSecondary)
-                        .listRowBackground(Color.clear)
+                        .bareRow()
                 }
             }
-            .scrollContentBackground(.hidden)
-            .navigationTitle("Received back from")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }
 
     private func row(_ p: Person) -> some View {
-        Button {
+        let on = model.repaymentPersonId == p.id
+        return Button {
             Haptics.select()
             withAnimation(Theme.Motion.spring) {
                 model.creditType = .repayment
@@ -386,30 +384,51 @@ struct RepaymentPickerSheet: View {
                 Avatar(name: p.name, kind: p.kind, size: 34)
                 Text(p.name).foregroundStyle(Theme.textPrimary)
                 Spacer()
-                if model.repaymentPersonId == p.id { Image(systemName: "checkmark").foregroundStyle(Theme.green) }
+                if on { Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Theme.accent) }
             }
+            .contentShape(Rectangle())
         }
-        .listRowBackground(Theme.elevated)
+        .buttonStyle(PressableStyle())
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
+/// The heading over a group of people, with what paying for them usually means.
+struct GroupHeading: View {
+    let name: String
+    let symbol: String
+    var paysBack: Bool? = nil
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.caption.weight(.medium)).foregroundStyle(Theme.textSecondary)
+                .accessibilityHidden(true)
+            Text(name).caps(.caption).foregroundStyle(Theme.textSecondary).accessibilityAddTraits(.isHeader)
+            Spacer()
+            if let paysBack { ModeKey(paysBack: paysBack) }
+        }
+        .textCase(nil)
+        .boxHeader()
+    }
+}
+
+/// A person's initials in a circle, or a company's briefcase in a square.
 struct Avatar: View {
     let name: String
     var kind: PersonKind = .person
     var size: CGFloat = 40
 
     var body: some View {
-        let tint = kind == .company ? Theme.blue : Theme.lilac
         Group {
             if kind == .company {
                 Image(systemName: "briefcase.fill").font(.system(size: size * 0.4, weight: .semibold))
             } else {
-                Text(initials).font(.system(size: size * 0.38, weight: .bold, design: .rounded))
+                Text(initials).font(.system(size: size * 0.38, weight: .bold))
             }
         }
-        .foregroundStyle(tint)
+        .foregroundStyle(Theme.textPrimary)
         .frame(width: size, height: size)
-        .background(tint.opacity(0.15), in: Circle())
+        .background(Theme.raised, in: kind == .company ? AnyShape(Rectangle()) : AnyShape(Circle()))
         .accessibilityHidden(true)
     }
 

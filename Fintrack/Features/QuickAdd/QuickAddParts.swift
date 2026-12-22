@@ -1,48 +1,5 @@
 import SwiftUI
 
-// MARK: - Debit / Credit / Transfer
-
-struct KindSwitcher: View {
-    @Binding var kind: EntryKind
-    var namespace: Namespace.ID
-
-    var body: some View {
-        HStack(spacing: 4) {
-            ForEach(EntryKind.userKinds, id: \.self) { k in
-                let selected = k == kind
-                Button {
-                    withAnimation(Theme.Motion.spring) { kind = k }
-                } label: {
-                    Text(k.title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(selected ? Color.black : Theme.textSecondary)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 36)
-                        .background {
-                            if selected {
-                                Capsule().fill(tint(k))
-                                    .matchedGeometryEffect(id: "kind", in: namespace)
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        .padding(4)
-        .background(Theme.surface, in: Capsule())
-    }
-
-    private func tint(_ k: EntryKind) -> Color {
-        switch k {
-        case .debit: .white
-        case .credit: Theme.green
-        case .transfer: Theme.blue
-        case .writeOff: Theme.textSecondary
-        }
-    }
-}
-
 // MARK: - Categories
 
 /// The category row on the Add screen: the first few categories (the
@@ -84,12 +41,13 @@ struct CategoryRail: View {
                     Haptics.select()
                     showAll = true
                 } label: {
-                    VStack(spacing: 6) {
+                    VStack(spacing: 5) {
                         Image(systemName: "square.grid.2x2")
-                            .font(.system(size: 22, weight: .medium))
-                            .foregroundStyle(Theme.textPrimary)
+                            .font(.system(size: 21, weight: .regular))
+                            .foregroundStyle(Theme.textSecondary)
                             .frame(width: 56, height: 56)
-                            .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .background(Theme.background)
+                            .overlay(Rectangle().strokeBorder(Theme.outline))
                         Text("More").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.textSecondary)
                     }
                     .contentShape(Rectangle())
@@ -99,8 +57,7 @@ struct CategoryRail: View {
                 .accessibilityLabel("More categories")
             }
         }
-        .padding(.vertical, 4)
-        .frame(height: 92)
+        .frame(height: 92, alignment: .top)
         .opacity(dimmed ? 0.35 : 1)
         .sheet(isPresented: $showAll) {
             CategoryDrawer(categories: categories, subcategories: subcategories, isSelected: isSelected,
@@ -111,7 +68,6 @@ struct CategoryRail: View {
                            })
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
-                .presentationBackground(Theme.surface)
         }
     }
 
@@ -137,32 +93,33 @@ struct CategoryDrawer: View {
     let onOpenSubs: (Category) -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text("Categories").font(.headline)
-                    Spacer()
-                    Text("Hold for sub-categories").font(.caption).foregroundStyle(Theme.textSecondary)
-                }
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 16) {
-                    ForEach(categories) { c in
-                        let subs = subcategories(c)
-                        CategoryTile(category: c, subtitle: subs.first { isSelected(c) && $0.id != c.id && isSelected($0) }?.name,
-                                     hasSubs: !subs.isEmpty, selected: isSelected(c))
-                            .onTapGesture { Haptics.select(); onSelect(c) }
-                            .onLongPressGesture(minimumDuration: 0.35) {
-                                guard !subs.isEmpty else { return }
-                                Haptics.tap()
-                                onOpenSubs(c)
-                            }
+        SheetPage(title: "Categories") {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 16) {
+                        ForEach(categories) { c in
+                            let subs = subcategories(c)
+                            CategoryTile(category: c, subtitle: subs.first { isSelected(c) && $0.id != c.id && isSelected($0) }?.name,
+                                         hasSubs: !subs.isEmpty, selected: isSelected(c))
+                                .onTapGesture { Haptics.select(); onSelect(c) }
+                                .onLongPressGesture(minimumDuration: 0.35) {
+                                    guard !subs.isEmpty else { return }
+                                    Haptics.tap()
+                                    onOpenSubs(c)
+                                }
+                        }
                     }
+                    Text("A dot means there are sub-categories. Hold the tile to pick one.")
+                        .font(.caption).foregroundStyle(Theme.textSecondary)
                 }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
             }
-            .padding(20)
         }
     }
 }
 
+/// A category to tap. Choosing it stands the tile up as a white block.
 struct CategoryTile: View {
     let category: Category
     var subtitle: String?
@@ -170,29 +127,38 @@ struct CategoryTile: View {
     var selected: Bool
 
     var body: some View {
-        let color = Theme.categoryIcon(category.colorHex)
+        let tint = selected ? Tone.main.label : Tone.neutral.color
+        let name = subtitle ?? category.name
         VStack(spacing: 6) {
-            ZStack(alignment: .topTrailing) {
-                CategoryGlyph(icon: category.icon, tint: color, size: 24)
-                    .frame(width: 56, height: 56)
-                    .background(color.opacity(selected ? 0.3 : 0.14),
-                                in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(selected ? color : .clear, lineWidth: 2))
-                if hasSubs {
-                    Circle().fill(selected ? color : Theme.textTertiary)
-                        .frame(width: 6, height: 6)
-                        .offset(x: -6, y: 6)
+            CategoryGlyph(icon: category.icon, tint: tint, size: 23)
+                .frame(width: 56, height: 56)
+                .background {
+                    // Solid underneath, so the dial behind the amount doesn't show through.
+                    Theme.background
+                    Tone.neutral.tile
+                    Block(tone: .main, down: !selected)
+                        .padding([.trailing, .bottom], -Theme.depth)
+                        .opacity(selected ? 1 : 0)
                 }
-            }
-            Text(subtitle ?? category.name)
+                .overlay(alignment: .topTrailing) {
+                    // A dot means it has sub-categories to choose from.
+                    if hasSubs {
+                        Rectangle().fill(tint)
+                            .frame(width: 5, height: 5)
+                            .padding(7)
+                    }
+                }
+            Text(name)
                 .font(.system(size: 11, weight: selected ? .bold : .medium))
                 .foregroundStyle(selected ? Theme.textPrimary : Theme.textSecondary)
-                .lineLimit(1)
-                .frame(maxWidth: 68)
+                // Two lines, so "Bills & Utilities" is not cut. A single long word
+                // ("Entertainment") shrinks a little instead of breaking in half.
+                .lineLimit(name.contains(" ") ? 2 : 1)
+                .minimumScaleFactor(0.8)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 74, minHeight: 27, alignment: .top)
         }
-        .scaleEffect(selected ? 1.06 : 1)
-        .animation(Theme.Motion.bouncy, value: selected)
+        .animation(Theme.Motion.snappy, value: selected)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(subtitle.map { "\(category.name), \($0)" } ?? category.name)
@@ -208,27 +174,29 @@ struct SubcategorySheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
-                CategoryBadge(icon: parent.icon, color: parent.colorHex, size: 44)
-                VStack(alignment: .leading) {
-                    Text(parent.name).font(.headline)
-                    Text("Pick a sub-category (optional)").font(.caption).foregroundStyle(Theme.textSecondary)
-                }
-            }
-            FlowLayout(spacing: 8) {
-                PillChip(title: "Just \(parent.name)", selected: selectedId == parent.id, tint: Theme.category(parent.colorHex)) {
-                    onPick(parent.id); dismiss()
-                }
-                ForEach(subs) { s in
-                    PillChip(title: s.name, selected: selectedId == s.id, tint: Theme.category(parent.colorHex)) {
-                        onPick(s.id); dismiss()
+        SheetPage(title: parent.name) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(spacing: 12) {
+                        CategoryBadge(icon: parent.icon, size: 40)
+                        Text("Pick a sub-category, or keep the whole category.").font(.subheadline).foregroundStyle(Theme.textSecondary)
+                    }
+                    FlowLayout(spacing: 9) {
+                        Chip(title: "Just \(parent.name)", selected: selectedId == parent.id) {
+                            onPick(parent.id); dismiss()
+                        }
+                        ForEach(subs) { s in
+                            Chip(title: s.name, selected: selectedId == s.id) {
+                                onPick(s.id); dismiss()
+                            }
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
             }
-            Spacer()
         }
-        .padding(24)
     }
 }
 
@@ -238,6 +206,7 @@ struct TransferPicker: View {
     let accounts: [Account]
     @Binding var from: UUID?
     @Binding var to: UUID?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var spin = 0.0
 
     var body: some View {
@@ -245,19 +214,18 @@ struct TransferPicker: View {
             side(title: "From", selection: $from, exclude: nil)
             Button {
                 Haptics.tap()
-                withAnimation(Theme.Motion.bouncy) {
+                withAnimation(reduceMotion ? Theme.Motion.fade : Theme.Motion.bouncy) {
                     swap(&from, &to)
-                    spin += 180
+                    if !reduceMotion { spin += 180 }
                 }
             } label: {
                 Image(systemName: "arrow.left.arrow.right")
                     .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(.black)
-                    .frame(width: 36, height: 36)
-                    .background(Theme.blue, in: Circle())
                     .rotationEffect(.degrees(spin))
+                    .frame(width: 36, height: 41)
             }
-            .buttonStyle(PressableStyle())
+            .buttonStyle(BlockStyle(tone: .key))
+            .accessibilityLabel("Swap accounts")
             side(title: "To", selection: $to, exclude: from)
         }
         .frame(height: 92)
@@ -271,34 +239,42 @@ struct TransferPicker: View {
             }
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                Text(title.uppercased()).font(.caption2.weight(.bold)).tracking(1).foregroundStyle(Theme.textSecondary)
+                Text(title).caps().foregroundStyle(Theme.textSecondary)
                 HStack(spacing: 6) {
-                    Image(systemName: acct?.kind.symbol ?? "questionmark").foregroundStyle(Theme.blue)
+                    Image(systemName: acct?.kind.symbol ?? "questionmark").foregroundStyle(Theme.textSecondary)
                     Text(acct?.name ?? "Choose").font(.subheadline.weight(.semibold)).lineLimit(1)
                 }
                 .foregroundStyle(Theme.textPrimary)
             }
+            .fitsBox(.xLarge)
             .padding(14)
             .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous).strokeBorder(Theme.blue.opacity(0.3)))
+            .background(Theme.surface)
+            .overlay(Rectangle().strokeBorder(Theme.outline))
         }
+        .accessibilityLabel("\(title), \(acct?.name ?? "choose an account")")
     }
 }
 
 // MARK: - Meta bar (date · account · note · tags)
 
-/// One segment of the full-width meta bar: icon and title, centred.
+/// One segment of the full-width meta bar: icon and title, centred. The icon
+/// lights up once there is something set.
 struct MetaSegment: View {
     let symbol: String
     let title: String
+    var isSet = true
+    /// The title stays bright when it names a value that is there by default ("Today").
     var dimmed = false
+    /// Off inside a `Menu`: its label draws the outgoing symbol in the wrong place.
+    var morphs = true
 
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: symbol)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(dimmed ? Theme.textSecondary : Theme.textPrimary)
+                .foregroundStyle(isSet ? Theme.textPrimary : Theme.textSecondary)
+                .contentTransition(morphs ? .symbolEffect(.replace) : .identity)
             Text(title)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(dimmed ? Theme.textSecondary : Theme.textPrimary)
@@ -308,48 +284,97 @@ struct MetaSegment: View {
         .frame(maxWidth: .infinity)
         .frame(height: 44)
         .contentShape(Rectangle())
+        .animation(Theme.Motion.snappy, value: isSet)
     }
 }
 
-/// A full-width bar split into equal, centred segments with thin dividers.
+/// A full-width bar of segments with thin dividers between them.
 struct MetaBar<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        HStack(spacing: 0) {
+        FairRow {
             Group(subviews: content) { subviews in
-                ForEach(Array(subviews.enumerated()), id: \.offset) { i, sub in
-                    if i > 0 {
-                        Rectangle().fill(Theme.separator).frame(width: 1, height: 22)
+                // By identity, not by position: a segment slides to its new place when others come or go.
+                ForEach(Array(subviews.enumerated()), id: \.element.id) { i, sub in
+                    sub.overlay(alignment: .leading) {
+                        if i > 0 { Theme.separator.frame(width: 1, height: 22) }
                     }
-                    sub
                 }
             }
         }
-        .frame(maxWidth: .infinity)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.separator))
+        .background(Theme.surface)
+        .overlay(Rectangle().strokeBorder(Theme.separator).allowsHitTesting(false))
+        .fitsBox(.xLarge)
+    }
+}
+
+/// Side by side with nothing between. Each view gets the width it asks for and an equal
+/// part of what is left. When there isn't enough, views with a negative layout priority
+/// give way first, and after them only the widest: so a long note is shortened, and
+/// "Yesterday" next to it is not.
+nonisolated struct FairRow: Layout {
+    /// What a view that gives way first still keeps: its icon and a few letters.
+    private let least: CGFloat = 72
+
+    private func widths(_ subviews: Subviews, in total: CGFloat) -> [CGFloat] {
+        var widths = subviews.map { $0.sizeThatFits(.unspecified).width }
+        func over() -> CGFloat { widths.reduce(0, +) - total }
+        for i in widths.indices where subviews[i].priority < 0 && over() > 0 {
+            widths[i] = max(widths[i] - over(), min(widths[i], least))
+        }
+        if over() <= 0 {
+            let extra = -over() / CGFloat(max(widths.count, 1))
+            return widths.map { $0 + extra }
+        }
+        // The widest that still fits everyone: narrower views keep their width and
+        // leave their share to the others.
+        var left = total, widest = total
+        for (i, w) in widths.sorted().enumerated() {
+            widest = left / CGFloat(widths.count - i)
+            if w >= widest { break }
+            left -= w
+        }
+        return widths.map { min($0, widest) }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        return CGSize(width: proposal.replacingUnspecifiedDimensions(by: CGSize(width: sizes.reduce(0) { $0 + $1.width }, height: 0)).width,
+                      height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        for (view, width) in zip(subviews, widths(subviews, in: bounds.width)) {
+            view.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: width, height: bounds.height))
+            x += width
+        }
     }
 }
 
 struct DateSheet: View {
+    /// Tall enough for a month of six weeks.
+    static let height: CGFloat = 610
+
     @Binding var date: Date
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                PillChip(title: "Today", selected: Calendar.current.isDateInToday(date)) { date = .now; dismiss() }
-                PillChip(title: "Yesterday", selected: Calendar.current.isDateInYesterday(date)) {
-                    date = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now; dismiss()
+        SheetPage(title: "Date", action: "Done", perform: { dismiss() }) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 9) {
+                    Chip(title: "Today", selected: Calendar.current.isDateInToday(date)) { date = .now; dismiss() }
+                    Chip(title: "Yesterday", selected: Calendar.current.isDateInYesterday(date)) {
+                        date = Calendar.current.date(byAdding: .day, value: -1, to: .now) ?? .now; dismiss()
+                    }
                 }
-                Spacer()
-                Button("Done") { dismiss() }.font(.headline)
+                DatePicker("Date", selection: $date, in: ...Date.now, displayedComponents: [.date])
+                    .datePickerStyle(.graphical)
+                    .tint(Theme.calendarTint)
             }
-            DatePicker("Date", selection: $date, in: ...Date.now, displayedComponents: [.date])
-                .datePickerStyle(.graphical)
+            .padding(.horizontal, 20)
         }
-        .padding(20)
     }
 }
 
@@ -370,15 +395,16 @@ struct TagChips: View {
                 } label: {
                     HStack(spacing: 3) {
                         if pinned.contains(t.id) {
-                            Image(systemName: "pin.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.textSecondary)
+                            Image(systemName: "pin.fill").font(.system(size: 9, weight: .bold))
                         }
                         Text("#\(t.name)").font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                        Image(systemName: "xmark").font(.system(size: 8, weight: .heavy)).opacity(0.6)
+                        Image(systemName: "xmark").font(.system(size: 8, weight: .heavy)).opacity(0.7)
                     }
                     .foregroundStyle(Theme.textPrimary)
-                    .padding(.horizontal, 9)
+                    .padding(.horizontal, 8)
                     .frame(height: 26)
-                    .background(Theme.elevated, in: Capsule())
+                    .background(Tone.neutral.tile)
+                    .contentShape(Rectangle().inset(by: -9))
                 }
                 .buttonStyle(PressableStyle())
                 .accessibilityLabel(pinned.contains(t.id) ? "Tag \(t.name), pinned" : "Tag \(t.name)")
@@ -395,13 +421,18 @@ struct TagChips: View {
 struct Keypad: View {
     let saveTitle: String
     let saveSubtitle: String
-    let saveTint: Color
-    let canSave: Bool
+    /// A closure, so that typing redraws the pad and not the whole screen.
+    let canSave: () -> Bool
+    /// Change it inside an animation: the row and the page around it then move as one.
     let showOperators: Bool
+    let keyHeight: CGFloat
     let onKey: (Calculator.Key) -> Void
     let onSave: () -> Void
 
-    private let keyHeight: CGFloat = 54
+    /// What the row of operators adds to the height.
+    static let operatorRow: CGFloat = 46
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 8) {
@@ -412,9 +443,9 @@ struct Keypad: View {
                     opKey("−", .op(.subtract), label: "Minus")
                     opKey("+", .op(.add), label: "Plus")
                     opKey("%", .percent, label: "Percent")
-                    opKey("AC", .clear, tint: Theme.red, label: "Clear")
+                    opKey("AC", .clear, label: "Clear")
                 }
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
             // 7 8 9 ⌫ / 4 5 6 Save / 1 2 3 Save / 0 0 . Save: 0 covers two keys,
             // "." sits beside it, and Save is one tall key down the right side.
@@ -423,35 +454,35 @@ struct Keypad: View {
                 digit(4); digit(5); digit(6)
                 digit(1); digit(2); digit(3)
                 digit(0); key(Text("."), .dot, label: "Decimal point")
-                saveKey
+                SaveKey(title: saveTitle, subtitle: saveSubtitle, ready: canSave(), action: onSave)
             }
+            // The row above pushes the pad as one piece. Without this, a key that is just
+            // going down or standing up would take its share of the move at its own pace.
+            .geometryGroup()
         }
-        .animation(Theme.Motion.spring, value: showOperators)
     }
 
     private func digit(_ n: Int) -> some View {
         key(Text("\(n)"), .digit(n), label: "\(n)")
     }
 
-    private func keyFace<L: View>(_ content: L) -> some View {
-        content
-            .font(Theme.Font.amount(26, weight: .medium))
-            .foregroundStyle(Theme.textPrimary)
-            .frame(maxWidth: .infinity)
-            .frame(height: keyHeight)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    }
-
     private func key<L: View>(_ content: L, _ k: Calculator.Key, label: String) -> some View {
         Button { onKey(k) } label: { keyFace(content) }
-            .buttonStyle(KeyStyle())
+            .buttonStyle(BlockStyle(tone: .key))
             .accessibilityLabel(label)
+    }
+
+    private func keyFace<L: View>(_ content: L) -> some View {
+        content
+            .font(.system(size: 25, weight: .medium))
+            .frame(maxWidth: .infinity)
+            .frame(height: keyHeight - Theme.depth)
     }
 
     /// ⌫ deletes one character; holding it clears everything.
     private var backspaceKey: some View {
-        Button { onKey(.backspace) } label: { keyFace(Image(systemName: "delete.left")) }
-            .buttonStyle(KeyStyle())
+        Button { onKey(.backspace) } label: { keyFace(Image(systemName: "delete.left").font(.system(size: 22)).foregroundStyle(Theme.textSecondary)) }
+            .buttonStyle(BlockStyle(tone: .key))
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
                 Haptics.warning()
                 onKey(.clear)
@@ -461,36 +492,67 @@ struct Keypad: View {
             .accessibilityAction(named: "Clear") { onKey(.clear) }
     }
 
-    private func opKey(_ title: String, _ k: Calculator.Key, tint: Color = Theme.textPrimary, label: String) -> some View {
+    private func opKey(_ title: String, _ k: Calculator.Key, label: String) -> some View {
         Button { onKey(k) } label: {
             Text(title)
-                .font(.system(size: 18, weight: .semibold, design: .rounded))
-                .foregroundStyle(tint)
+                .font(.system(size: 18, weight: .semibold))
                 .frame(maxWidth: .infinity)
-                .frame(height: 38)
-                .background(Theme.elevated, in: Capsule())
+                .frame(height: 38 - Theme.depth)
         }
-        .buttonStyle(KeyStyle())
+        .buttonStyle(BlockStyle(tone: .key))
         .accessibilityLabel(label)
     }
+}
 
-    private var saveKey: some View {
-        Button(action: onSave) {
-            VStack(spacing: 4) {
-                Image(systemName: "checkmark").font(.system(size: 20, weight: .bold))
-                Text(saveTitle).font(.system(size: 17, weight: .bold, design: .rounded))
-                Text(saveSubtitle).font(.system(size: 10, weight: .semibold))
-                    .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8).opacity(0.75)
+/// The tall key. Until there is an amount it lies flat, only an outline; then it stands
+/// up in white and a light passes over it once.
+private struct SaveKey: View {
+    let title: String
+    let subtitle: String
+    let ready: Bool
+    let action: () -> Void
+    @State private var glints = 0
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 5) {
+                Image(systemName: "checkmark").font(.system(size: 19, weight: .semibold))
+                    .symbolEffect(.bounce, value: ready)
+                Text(title).font(.system(size: 17, weight: .bold))
+                Text(subtitle).font(.system(size: 10, weight: .semibold))
+                    .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.8)
+                    .contentTransition(.interpolate)
                     .padding(.horizontal, 4)
             }
-            .foregroundStyle(.black)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(saveTint.opacity(canSave ? 1 : 0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .animation(Theme.Motion.spring, value: saveTint)
         }
-        .buttonStyle(KeyStyle(scale: 0.95))
-        .accessibilityLabel("\(saveTitle), \(saveSubtitle)")
+        .buttonStyle(Style(ready: ready, glints: glints))
+        .onChange(of: ready) { if ready { glints += 1 } }
+        .accessibilityLabel("\(title), \(subtitle)")
         .accessibilityIdentifier("saveButton")
+    }
+
+    private struct Style: ButtonStyle {
+        let ready: Bool
+        let glints: Int
+
+        func makeBody(configuration: Configuration) -> some View {
+            let down = !ready || configuration.isPressed
+            let shift = down ? Theme.depth : 0
+            configuration.label
+                .foregroundStyle(ready ? Tone.main.label : Theme.textSecondary)
+                .offset(x: shift, y: shift)
+                .padding([.trailing, .bottom], Theme.depth)
+                .background {
+                    Rectangle().fill(Theme.surface).strokeBorder(Theme.outline)
+                        .opacity(ready ? 0 : 1)
+                    Block(tone: .main, down: down).opacity(ready ? 1 : 0)
+                }
+                .overlay { Shimmer(trigger: glints).padding([.trailing, .bottom], Theme.depth) }
+                .contentShape(Rectangle())
+                .animation(configuration.isPressed ? Theme.Motion.press : Theme.Motion.release, value: configuration.isPressed)
+                .animation(Theme.Motion.release, value: ready)
+        }
     }
 }
 
@@ -523,7 +585,7 @@ struct KeypadLayout: Layout {
     }
 }
 
-/// Round button beside the amount that shows or hides the operator row.
+/// Shows or hides the operator row.
 struct CalculatorToggle: View {
     @Binding var isOn: Bool
 
@@ -533,51 +595,32 @@ struct CalculatorToggle: View {
             isOn.toggle()
         } label: {
             CalculatorGlyph()
-                .foregroundStyle(isOn ? Color.black : Theme.textPrimary)
                 .frame(width: 15, height: 19)
                 .frame(width: 34, height: 34)
-                .background(Circle().fill(isOn ? Color.white : Theme.surface))
-                .overlay(Circle().strokeBorder(isOn ? .clear : Theme.separator))
         }
-        .buttonStyle(KeyStyle(scale: 0.9))
+        .buttonStyle(ChipStyle(selected: isOn))
         .accessibilityLabel("Calculator")
         .accessibilityValue(isOn ? "On" : "Off")
     }
 }
 
-/// A small calculator drawing (SF Symbols has no calculator): a body, a
-/// display bar and a 3 × 3 grid of keys.
-struct CalculatorGlyph: View {
-    var body: some View {
-        Canvas { ctx, size in
-            let w = size.width, h = size.height, line = max(1.4, w * 0.1)
-            let body = CGRect(x: line / 2, y: line / 2, width: w - line, height: h - line)
-            ctx.stroke(Path(roundedRect: body, cornerRadius: w * 0.2), with: .foreground, lineWidth: line)
-            let inset = w * 0.24
-            let display = CGRect(x: inset, y: h * 0.17, width: w - inset * 2, height: h * 0.17)
-            ctx.fill(Path(roundedRect: display, cornerRadius: 1), with: .foreground)
-            let dot = w * 0.13
-            let cols = 3, rows = 3
-            let gx = (w - inset * 2 - dot) / CGFloat(cols - 1)
-            let top = h * 0.46, gy = (h * 0.82 - top - dot) / CGFloat(rows - 1)
-            for r in 0..<rows {
-                for c in 0..<cols {
-                    let rect = CGRect(x: inset + CGFloat(c) * gx, y: top + CGFloat(r) * gy, width: dot, height: dot)
-                    ctx.fill(Path(roundedRect: rect, cornerRadius: dot * 0.3), with: .foreground)
-                }
+/// A small calculator drawing (SF Symbols has no calculator): a body, a display bar and
+/// a 3 × 3 grid of keys. A shape and not a canvas, so its colour fades with the button's.
+nonisolated struct CalculatorGlyph: Shape {
+    func path(in r: CGRect) -> Path {
+        let w = r.width, h = r.height, line = max(1.4, w * 0.1)
+        var p = Path(r.insetBy(dx: line / 2, dy: line / 2)).strokedPath(StrokeStyle(lineWidth: line))
+        let inset = w * 0.24
+        p.addRect(CGRect(x: r.minX + inset, y: r.minY + h * 0.17, width: w - inset * 2, height: h * 0.17))
+        let dot = w * 0.13, top = h * 0.46
+        let across = (w - inset * 2 - dot) / 2, down = (h * 0.82 - top - dot) / 2
+        for row in 0..<3 {
+            for column in 0..<3 {
+                p.addRect(CGRect(x: r.minX + inset + CGFloat(column) * across, y: r.minY + top + CGFloat(row) * down,
+                                 width: dot, height: dot))
             }
         }
-        .accessibilityHidden(true)
-    }
-}
-
-struct KeyStyle: ButtonStyle {
-    var scale: CGFloat = 0.9
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? scale : 1)
-            .brightness(configuration.isPressed ? 0.12 : 0)
-            .animation(.spring(response: 0.2, dampingFraction: 0.7), value: configuration.isPressed)
+        return p
     }
 }
 

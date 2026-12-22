@@ -22,58 +22,51 @@ struct ImportScreen: View {
     ]
 
     var body: some View {
-        List {
+        PageList {
             Section {
-                VStack(alignment: .leading, spacing: 8) {
-                    Image(systemName: "tablecells")
-                        .font(.system(size: 28, weight: .semibold))
-                        .foregroundStyle(Theme.textPrimary)
-                        .padding(.bottom, 4)
-                    Text("Bring in a bank statement or your old expense sheet")
-                        .font(.headline)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("bring in a bank statement or your old expense sheet")
+                        .font(Theme.Font.title(.title2))
                     Text("Excel (.xlsx) or CSV. You match the columns and check every row before anything is saved.")
                         .font(.subheadline)
                         .foregroundStyle(Theme.textSecondary)
                 }
-                .padding(.vertical, 6)
-                Button { picking = true } label: {
-                    Label("Choose a file", systemImage: "doc.badge.plus")
-                }
+                .bareRow(bottom: 18)
+                MainButton(title: "Choose a file") { picking = true }
+                    .bareRow()
             }
 
             if !pastImports.isEmpty {
                 Section {
                     ForEach(pastImports) { past in
                         HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: 3) {
                                 Text(past.name).font(.subheadline.weight(.semibold)).lineLimit(1)
                                 Text("\(past.count) entries · \(past.range)")
                                     .font(.caption).foregroundStyle(Theme.textSecondary)
                             }
                             Spacer()
                             Button("Undo") { confirmUndo = past }
-                                .buttonStyle(.bordered)
-                                .tint(Theme.red)
+                                .buttonStyle(OutlineStyle(tint: Theme.danger, height: 34))
+                                .frame(width: 72)
                                 .accessibilityLabel("Undo import of \(past.name)")
                         }
                     }
                 } header: {
-                    Text("Past imports")
+                    BoxHeading(title: "Past imports")
                 } footer: {
-                    Text("Undo deletes every entry that came from that file.")
+                    Footnote("Undo deletes every entry that came from that file.")
                 }
             }
 
-            Section("What Fintrack reads") {
+            Section(caps: "What Fintrack reads") {
                 info("calendar", "Dates", "Day first, like 21/12/2025 or 21-Dec-25. Excel dates too.")
                 info("indianrupeesign", "Amounts", "₹, Rs, INR, lakh commas, Dr / Cr, −minus and (brackets).")
                 info("square.grid.2x2", "Categories", "From a Category column, or words like Swiggy, Uber, Amazon.")
                 info("doc.on.doc", "Duplicates", "Rows matching an entry you already have are left out.")
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Theme.background)
-        .navigationTitle("Import")
+        .navigationTitle("import")
         .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $picking, allowedContentTypes: Self.fileTypes) { result in
             open(result)
@@ -105,10 +98,8 @@ struct ImportScreen: View {
     }
 
     private func info(_ symbol: String, _ title: String, _ detail: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: symbol)
-                .frame(width: 22)
-                .foregroundStyle(Theme.textSecondary)
+        HStack(spacing: 12) {
+            SymbolBadge(symbol: symbol, size: 34)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold))
                 Text(detail).font(.caption).foregroundStyle(Theme.textSecondary)
@@ -180,26 +171,29 @@ struct ImportReviewView: View {
 
     var body: some View {
         let lookup = Lookup(accounts: accounts, categories: categories, people: [])
-        List {
-            Section("File") {
+        PageList {
+            Section(caps: "File") {
                 LabeledContent {
                     Text("\(session.sheet.rows.count) rows").foregroundStyle(Theme.textSecondary)
                 } label: {
                     Label(session.fileName, systemImage: "doc.text").lineLimit(1)
                 }
                 if session.sheets.count > 1 {
-                    Picker("Sheet", selection: $session.sheetIndex) {
-                        ForEach(session.sheets.indices, id: \.self) { i in
-                            Text(session.sheets[i].name).tag(i)
-                        }
-                    }
+                    PickRow(title: "Sheet", options: Array(session.sheets.indices), selection: $session.sheetIndex) { session.sheets[$0].name }
                 }
-                Stepper(value: $session.headerRow, in: 0...max(0, session.rows.count - 1)) {
+                HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Headings on row \(session.headerRow + 1)")
                         Text(session.header.map(\.text).filter { !$0.isEmpty }.prefix(4).joined(separator: " · "))
                             .font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
                     }
+                    Spacer(minLength: 0)
+                    BoxStepper(value: $session.headerRow, range: 0...max(0, session.rows.count - 1))
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAdjustableAction { way in
+                    let next = session.headerRow + (way == .increment ? 1 : -1)
+                    if (0...max(0, session.rows.count - 1)).contains(next) { session.headerRow = next }
                 }
             }
 
@@ -208,60 +202,54 @@ struct ImportReviewView: View {
                     columnRow(i)
                 }
             } header: {
-                Text("Columns")
+                BoxHeading(title: "Columns")
             } footer: {
-                Text("Guessed from the headings. Tap a column to change what it holds.")
+                Footnote("Guessed from the headings. Tap a column to change what it holds.")
             }
 
             Section {
-                Picker("Account", selection: $session.defaultAccountId) {
-                    ForEach(accounts.filter { $0.archivedAt == nil }) { a in
-                        Text(a.name).tag(Optional(a.id))
-                    }
-                }
+                PickRow(title: "Account", options: accounts.filter { $0.archivedAt == nil }.map { Optional($0.id) }, selection: $session.defaultAccountId,
+                        symbol: { id in accounts.first { $0.id == id }?.kind.symbol }) { id in accounts.first { $0.id == id }?.name ?? "None" }
                 if session.needsDirection {
-                    Picker("Plain numbers are", selection: $session.positiveIsIncome) {
-                        Text("Money out").tag(false)
-                        Text("Money in").tag(true)
-                    }
+                    PickRow(title: "Plain numbers are", options: [false, true], selection: $session.positiveIsIncome) { $0 ? "Money in" : "Money out" }
                 }
             } header: {
-                Text("Defaults")
+                BoxHeading(title: "Defaults")
             } footer: {
-                Text(session.needsDirection
+                Footnote(session.needsDirection
                      ? "The account is used when a row doesn't name one. Numbers with −, Dr or (brackets) are always money out; Cr is money in."
                      : "Used when a row doesn't name an account.")
             }
 
             if let problem = session.problem {
                 Section {
-                    Label(problem, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(Theme.textPrimary)
+                    Label { Text(problem) } icon: {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(Theme.danger)
+                    }
                 }
             } else {
                 summary
                 preview(lookup)
                 if !session.skipped.isEmpty {
                     Section {
-                        DisclosureGroup(isExpanded: $showSkipped) {
+                        OpeningRow(isOpen: $showSkipped) {
+                            Text("\(session.skipped.count) \(session.skipped.count == 1 ? "row" : "rows") can't be read")
+                        }
+                        if showSkipped {
                             ForEach(session.skipped) { s in
                                 Text("Row \(s.row) · \(s.reason)")
                                     .font(.subheadline).foregroundStyle(Theme.textSecondary)
                             }
-                        } label: {
-                            Text("\(session.skipped.count) \(session.skipped.count == 1 ? "row" : "rows") can't be read")
                         }
                     } footer: {
-                        Text("Totals, blank lines and rows without a date or amount are left out.")
+                        Footnote("Totals, blank lines and rows without a date or amount are left out.")
                     }
                 }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Theme.background)
-        .navigationTitle("Check & import")
+        .navigationTitle("check & import")
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom) { importButton }
+        .actionBar { importButton }
     }
 
     // MARK: Parts
@@ -294,7 +282,9 @@ struct ImportReviewView: View {
                     Image(systemName: "chevron.up.chevron.down").font(.caption2)
                 }
                 .font(.subheadline.weight(current == .ignore ? .regular : .semibold))
-                .foregroundStyle(current == .ignore ? Theme.textTertiary : Theme.textPrimary)
+                .foregroundStyle(current == .ignore ? Theme.textSecondary : Theme.accent)
+                .lineLimit(1)
+                .fitsBox(.xxxLarge)
             }
         }
         .accessibilityLabel("Column \(session.columnLetter(i)), \(session.title(ofColumn: i)): \(current.title)")
@@ -302,21 +292,17 @@ struct ImportReviewView: View {
 
     private var summary: some View {
         Section {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("\(session.included.count) \(session.included.count == 1 ? "entry" : "entries") to import")
-                    .font(.title3.weight(.bold))
-                HStack(spacing: 18) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Money out").font(.caption).foregroundStyle(Theme.textSecondary)
-                        AmountText(paise: session.totalOut, size: 17)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Money in").font(.caption).foregroundStyle(Theme.textSecondary)
-                        AmountText(paise: session.totalIn, size: 17, color: Theme.credit)
-                    }
+            Card(padding: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(session.included.count) \(session.included.count == 1 ? "entry" : "entries") to import")
+                        .font(Theme.Font.title(.title3))
+                        .contentTransition(.numericText(value: Double(session.included.count)))
+                        .padding(16)
+                    StatRow(stats: [.init(title: "Money out", value: session.totalOut),
+                                    .init(title: "Money in", value: session.totalIn, color: session.totalIn > 0 ? Theme.credit : Theme.textPrimary, isPrivate: true)])
                 }
             }
-            .padding(.vertical, 4)
+            .bareRow(bottom: 6)
             if session.duplicates > 0 {
                 Toggle(isOn: Binding(get: { session.drafts.filter(\.isDuplicate).allSatisfy(\.include) },
                                      set: { session.includeDuplicates($0) })) {
@@ -345,32 +331,23 @@ struct ImportReviewView: View {
                     .accessibilityAction(named: d.include ? "Leave out" : "Include") { session.toggle(d) }
             }
         } header: {
-            Text("Rows")
+            BoxHeading(title: "Rows")
         } footer: {
-            Text("Tap a row to leave it out. Tap its icon to change the category. Expenses are saved as yours; change Paid for later if you need to.")
+            Footnote("Tap a row to leave it out. Tap its icon to change the category. Expenses are saved as yours; change Paid for later if you need to.")
         }
     }
 
     private var importButton: some View {
         let count = session.included.count
         let enabled = session.problem == nil && count > 0
-        return Button {
+        let title = count > 0 ? "Import \(count) \(count == 1 ? "entry" : "entries")" : "Nothing to import"
+        return MainButton(title: title) {
             let byId = Dictionary(categories.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             let result = session.save(in: context, categories: byId)
             onDone(result.batch, result.count)
-        } label: {
-            Text(count > 0 ? "Import \(count) \(count == 1 ? "entry" : "entries")" : "Nothing to import")
-                .font(.headline)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .foregroundStyle(enabled ? Color.black : Theme.textTertiary)
-                .background(enabled ? Theme.accent : Theme.elevated, in: Capsule())
         }
         .disabled(!enabled)
-        .padding(.horizontal, 20)
-        .padding(.top, 8)
-        .padding(.bottom, 8)
-        .background(Theme.background.opacity(0.92))
+        .animation(Theme.Motion.snappy, value: count)
     }
 }
 
@@ -385,11 +362,9 @@ private struct DraftRow: View {
     var body: some View {
         let category = draft.categoryId.flatMap { lookup.categories[$0] }
         HStack(spacing: 12) {
-            Image(systemName: draft.include ? "checkmark.circle.fill" : "circle")
-                .font(.title3)
-                .foregroundStyle(draft.include ? Theme.accent : Theme.textTertiary)
+            TickBox(on: draft.include)
             Menu {
-                Section("Category") {
+                Section(caps: "Category") {
                     ForEach(choices) { c in
                         Button { onCategory(c.id) } label: {
                             Label(c.symbolName == nil ? "\(c.icon) \(c.name)" : c.name,
@@ -398,11 +373,13 @@ private struct DraftRow: View {
                     }
                 }
             } label: {
-                CategoryBadge(icon: category?.icon ?? CategoryIcon.fallback, color: category?.colorHex ?? 0x8E8E93, size: 36)
+                CategoryBadge(icon: category?.icon ?? CategoryIcon.fallback, size: 36)
                     .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "chevron.down.circle.fill")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.textSecondary, Theme.background)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 7, weight: .heavy))
+                            .foregroundStyle(Theme.textPrimary)
+                            .frame(width: 13, height: 13)
+                            .background(Theme.raised)
                             .offset(x: 3, y: 3)
                     }
             }
@@ -413,12 +390,12 @@ private struct DraftRow: View {
                     .lineLimit(1)
                 Text(detail(category))
                     .font(.caption)
-                    .foregroundStyle(draft.isDuplicate ? Theme.textPrimary : Theme.textSecondary)
+                    .foregroundStyle(draft.isDuplicate ? Theme.attention : Theme.textSecondary)
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
             AmountText(paise: draft.amount, sign: draft.kind == .credit ? .always : .none, size: 15,
-                       color: draft.kind == .credit ? Theme.credit : Theme.textPrimary)
+                       color: draft.kind == .credit ? Theme.credit : Theme.textPrimary, isPrivate: draft.kind == .credit)
         }
         .opacity(draft.include ? 1 : 0.45)
         .accessibilityElement(children: .contain)

@@ -6,7 +6,7 @@ import SwiftUI
 struct Wordmark: View {
     var size: CGFloat = 32
     var color: Color = Theme.textPrimary
-    var rupeeColor: Color = Theme.textPrimary
+    var rupeeColor: Color = Theme.accent
 
     var body: some View {
         HStack(spacing: size * Wordmark.tracking) {
@@ -29,34 +29,15 @@ struct Wordmark: View {
     }
 }
 
-/// The short mark: the wordmark's rupee sign. Used for the app icon,
-/// small brand tiles and watermarks.
-struct LogoMark: View {
-    var color: Color = Theme.textPrimary
-
-    var body: some View {
-        GeometryReader { geo in
-            let s = min(geo.size.width, geo.size.height)
-            Text("₹")
-                .font(.system(size: s * 0.62, weight: .semibold).width(.expanded))
-                .foregroundStyle(color)
-                .frame(width: geo.size.width, height: geo.size.height)
-        }
-        .aspectRatio(1, contentMode: .fit)
-    }
-}
-
-/// App-icon style tile for small brand moments (About, empty states).
+/// The app icon in small, for About: the coin part way through its spin.
 struct LogoTile: View {
     var size: CGFloat = 64
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.23, style: .continuous)
-            .fill(LinearGradient(colors: [Color(hex: 0x2C2C2E), Color(hex: 0x050505)],
-                                 startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(RoundedRectangle(cornerRadius: size * 0.23, style: .continuous)
-                .strokeBorder(Color.white.opacity(0.08)))
-            .overlay(LogoMark())
+        Coin(angle: 36)
+            .padding(size * 0.12)
             .frame(width: size, height: size)
+            .background(Theme.surface)
+            .overlay(Rectangle().strokeBorder(Theme.outline))
     }
 }
 
@@ -66,5 +47,5 @@ struct LogoTile: View {
         Wordmark(size: 34)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(.black)
+    .background(Theme.background)
 }

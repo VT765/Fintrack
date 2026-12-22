@@ -1,19 +1,26 @@
 import SwiftUI
 
-/// Animated launch, built from the FINT₹ACK wordmark ("Coin spin"):
-/// the ₹ spins in alone at the centre like a coin, lands, then F I N T and
-/// A C K open out on both sides of it and the tagline fades in. No glow.
+/// Animated launch, built from the FINT₹ACK wordmark ("Coin spin"): a coin is tossed up
+/// to the centre while a rosette is engraved around it, and lands face on. It shrinks
+/// into its own ₹, F I N T and A C K open out on both sides, and the tagline fades in.
+/// No glow. A tap skips it. With Reduce Motion the finished word stands there from the
+/// first frame, and only fades away.
 struct SplashView: View {
     var onFinish: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var spin: Double = 0        // degrees around the vertical axis
+    @State private var lit = false             // from the launch screen's black to the app's ground
+    @State private var spin: Double = -720     // degrees around the coin's upright axis
     @State private var coinIn = false
     @State private var open = false            // letters out on both sides
     @State private var tagline = false
+    @State private var finished = false
 
     @Namespace private var ns
+
+    private var isOpen: Bool { open || reduceMotion }
+    private var showsTagline: Bool { tagline || reduceMotion }
 
     private let size: CGFloat = 34
     private let letters = Wordmark.letters
@@ -21,36 +28,52 @@ struct SplashView: View {
 
     var body: some View {
         ZStack {
-            Theme.background.ignoresSafeArea()
+            // What iOS shows before this is pure black; ease out of it.
+            Theme.background.opacity(lit ? 1 : 0).background(.black).ignoresSafeArea()
+                .animation(.easeOut(duration: 0.5), value: lit)
 
             VStack(spacing: 18) {
                 ZStack {
                     word
-                    // The lone coin sits at the centre; when the word opens it
-                    // moves into its slot (matched geometry), so nothing is measured.
-                    if !open {
-                        rupeeGlyph
-                            .rotation3DEffect(.degrees(spin), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
-                            .scaleEffect(coinIn ? 1 : 1.7)
+                    // The coin sits at the centre. When the word opens it moves to the ₹'s
+                    // slot (matched geometry, so nothing is measured) and turns into it.
+                    if !isOpen {
+                        Coin(angle: spin)
+                            .frame(width: 112, height: 112)
+                            .scaleEffect(coinIn ? 1 : 0.45)
+                            .offset(y: coinIn ? 0 : 120)
                             .opacity(coinIn ? 1 : 0)
-                            .matchedGeometryEffect(id: "rupee", in: ns)
+                            .matchedGeometryEffect(id: "rupee", in: ns, properties: .position)
+                            .transition(.scale(scale: 0.3).combined(with: .opacity))
                     }
+                }
+                .background {
+                    // Drawn around the coin, then it widens into the background as the word opens.
+                    Engraving(color: Theme.accent.opacity(0.5), lineWidth: 0.8, delay: 0.05, duration: 1.05)
+                        .frame(width: 264, height: 264)
+                        .rotationEffect(.degrees(isOpen ? 20 : 0))
+                        .scaleEffect(isOpen ? 1.7 : 1)
+                        .opacity(isOpen ? 0.3 : 1)
+                        .animation(.smooth(duration: 1.1), value: isOpen)
                 }
 
                 Text("Every rupee, on track.")
-                    .font(.subheadline.weight(.medium))
+                    .caps(.caption, weight: .medium)
                     .foregroundStyle(Theme.textSecondary)
-                    .opacity(tagline ? 1 : 0)
-                    .offset(y: tagline ? 0 : 6)
+                    .opacity(showsTagline ? 1 : 0)
+                    .offset(y: showsTagline ? 0 : 6)
             }
         }
+        .contentShape(Rectangle())
+        .onTapGesture { finish() }
+        .onAppear { lit = true }
         .task { await run() }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Fintrack")
     }
 
     private var rupeeGlyph: some View {
-        Wordmark.glyph(letters[rupee], size: size).foregroundStyle(Theme.textPrimary)
+        Wordmark.glyph(letters[rupee], size: size).foregroundStyle(Theme.accent)
     }
 
     private var word: some View {
@@ -58,8 +81,8 @@ struct SplashView: View {
             ForEach(Array(letters.enumerated()), id: \.offset) { i, ch in
                 if i == rupee {
                     // The ₹'s slot: empty (same width) until the coin lands in it.
-                    if open {
-                        rupeeGlyph.matchedGeometryEffect(id: "rupee", in: ns)
+                    if isOpen {
+                        rupeeGlyph.matchedGeometryEffect(id: "rupee", in: ns, properties: .position)
                     } else {
                         rupeeGlyph.hidden()
                     }
@@ -67,11 +90,11 @@ struct SplashView: View {
                     // Letters start tucked in towards the ₹ and slide out to their place.
                     let distance = CGFloat(i - rupee)
                     Wordmark.glyph(ch, size: size).foregroundStyle(Theme.textPrimary)
-                        .opacity(open ? 1 : 0)
-                        .offset(x: open ? 0 : -distance * size * 0.55)
-                        .scaleEffect(open ? 1 : 0.7)
+                        .opacity(isOpen ? 1 : 0)
+                        .offset(x: isOpen ? 0 : -distance * size * 0.55)
+                        .scaleEffect(isOpen ? 1 : 0.7)
                         .animation(.spring(response: 0.5, dampingFraction: 0.82)
-                            .delay(0.03 * Double(abs(i - rupee) - 1)), value: open)
+                            .delay(0.03 * Double(abs(i - rupee) - 1)), value: isOpen)
                 }
             }
         }
@@ -83,18 +106,15 @@ struct SplashView: View {
 
     private func run() async {
         if reduceMotion {
-            coinIn = true; open = true
-            withAnimation(.easeIn(duration: 0.3)) { tagline = true }
-            await wait(1.0)
-            onFinish()
+            await wait(1.2)
+            finish()
             return
         }
 
         await wait(0.15)
-        // The ₹ spins in like a tossed coin and settles face on.
-        withAnimation(.easeOut(duration: 0.25)) { coinIn = true }
-        withAnimation(.timingCurve(0.2, 0.7, 0.3, 1, duration: 0.9)) { spin = 720 }
-        await wait(0.85)
+        withAnimation(.spring(response: 0.6, dampingFraction: 0.72)) { coinIn = true }
+        withAnimation(.timingCurve(0.2, 0.7, 0.3, 1, duration: 1)) { spin = 0 }
+        await wait(0.95)
         Haptics.soft()
 
         // F I N T and A C K open out on both sides; the word slides to centre.
@@ -102,7 +122,14 @@ struct SplashView: View {
         await wait(0.45)
         withAnimation(.easeOut(duration: 0.45)) { tagline = true }
 
-        await wait(1.0)
+        await wait(0.75)
+        finish()
+    }
+
+    /// Once only: the timer and a tap can both ask for it.
+    private func finish() {
+        guard !finished else { return }
+        finished = true
         onFinish()
     }
 }

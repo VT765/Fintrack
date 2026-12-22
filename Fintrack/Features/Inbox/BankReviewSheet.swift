@@ -11,23 +11,25 @@ struct InboxBell: View {
             Haptics.select()
             action()
         } label: {
-            Image(systemName: count > 0 ? "bell.badge" : "bell")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
-                .frame(width: 38, height: 38)
-                .background(Theme.elevated, in: Circle())
+            BoxIcon(symbol: "bell")
+                // Rings when a message arrives.
+                .symbolEffect(.wiggle, value: count)
                 .overlay(alignment: .topTrailing) {
                     if count > 0 {
                         Text(count > 9 ? "9+" : "\(count)")
                             .font(.system(size: 10, weight: .heavy))
-                            .foregroundStyle(.black)
+                            .foregroundStyle(Tone.attention.label)
+                            .contentTransition(.numericText())
                             .padding(.horizontal, 4)
                             .frame(minWidth: 17, minHeight: 17)
-                            .background(Color.white, in: Capsule())
-                            .offset(x: 4, y: -3)
+                            // Never past its own edges, or it would run on into the status bar.
+                            .background(Tone.attention.color, ignoresSafeAreaEdges: [])
+                            .overlay(Rectangle().stroke(Theme.background, lineWidth: 2))
+                            .offset(x: 6, y: -6)
+                            .transition(.scale.combined(with: .opacity))
                     }
                 }
-                .contentTransition(.symbolEffect(.replace))
+                .animation(Theme.Motion.bouncy, value: count)
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel("Bank messages to review")
@@ -40,6 +42,7 @@ struct InboxBell: View {
 struct BankReviewSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(ToastCenter.self) private var toasts
     @Query(sort: \Account.sortOrder) private var accounts: [Account]
     @Query(sort: \Category.sortOrder) private var categories: [Category]
@@ -50,51 +53,45 @@ struct BankReviewSheet: View {
     @State private var accountFor: [UUID: UUID] = [:]
     @State private var editing: BankDraft?
     @State private var pasteResult: String?
+    @AppStorage("privacyMode") private var privacy = false
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 14) {
-                    if inbox.items.isEmpty {
-                        empty
-                    } else {
-                        ForEach(inbox.items) { m in
-                            card(m).transition(.asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
+            SheetPage(title: "To review", action: inbox.items.count > 1 ? "Add all \(inbox.items.count)" : nil,
+                      ground: Theme.background, perform: addAll) {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        if inbox.items.isEmpty {
+                            empty
+                        } else {
+                            ForEach(inbox.items) { m in
+                                card(m).transition(reduceMotion ? .opacity
+                                    : .asymmetric(insertion: .opacity, removal: .move(edge: .leading).combined(with: .opacity)))
+                            }
                         }
                     }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 16)
+                    .animation(Theme.Motion.spring, value: inbox.items)
                 }
-                .padding(16)
-                .animation(Theme.Motion.spring, value: inbox.items)
+            } extra: {
+                PasteButton(payloadType: String.self) { strings in
+                    Task { @MainActor in paste(strings.first ?? "") }
+                }
+                .labelStyle(.iconOnly)
+                .buttonBorderShape(.roundedRectangle(radius: 0))
+                .tint(Theme.elevated)
+                .accessibilityLabel("Paste a bank message")
             }
-            .background(Theme.background)
-            .navigationTitle("To review")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    PasteButton(payloadType: String.self) { strings in
-                        Task { @MainActor in paste(strings.first ?? "") }
-                    }
-                    .labelStyle(.iconOnly)
-                    .buttonBorderShape(.circle)
-                    .tint(Theme.elevated)
-                    .accessibilityLabel("Paste a bank message")
-                }
-                if inbox.items.count > 1 {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button("Add all", action: addAll)
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }.fontWeight(.bold)
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .alert("Nothing added", isPresented: Binding(get: { pasteResult != nil }, set: { if !$0 { pasteResult = nil } })) {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(pasteResult ?? "")
             }
         }
-        .overlay(alignment: .bottom) { ToastView().padding(.bottom, 24) }
+        .presentationBackground(Theme.background)
+        .overlay(alignment: .bottom) { ToastView().padding(.bottom, inbox.items.count > 1 ? 84 : 24) }
         .sheet(item: $editing) { d in
             QuickAddScreen(draft: d) { entry in finishEdit(d.message, entry: entry) }
                 .presentationBackground(Theme.background)
@@ -110,10 +107,10 @@ struct BankReviewSheet: View {
         let account = accounts.first { $0.id == accountId(m) }
         let duplicate = suggestions[m.id]?.possibleDuplicate == true
 
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 6) {
-                Image(systemName: "building.columns").font(.caption.weight(.bold))
-                Text(sourceLine(m)).font(.caption.weight(.semibold))
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 7) {
+                Image(systemName: "building.columns").font(.caption.weight(.semibold))
+                Text(sourceLine(m)).caps()
                 Spacer()
                 Text(m.receivedAt, format: .dateTime.day().month(.abbreviated).hour().minute())
                     .font(.caption)
@@ -121,16 +118,18 @@ struct BankReviewSheet: View {
             .foregroundStyle(Theme.textSecondary)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text((m.isCredit ? "+" : "−") + Money.format(m.amount))
-                    .font(Theme.Font.amount(34, weight: .bold))
-                    .foregroundStyle(m.isCredit ? Theme.green : Theme.textPrimary)
+                AmountText(paise: m.amount, sign: m.isCredit ? .always : .negative, size: 36,
+                           color: m.isCredit ? Theme.credit : Theme.textPrimary, hero: true, isPrivate: m.isCredit)
                 Text(partyLine(m)).font(.subheadline.weight(.semibold))
             }
 
             if duplicate {
-                Label("Possible duplicate: an entry with this amount is already saved that day", systemImage: "exclamationmark.triangle.fill")
+                Label("Possible duplicate: an entry with this amount is already saved that day", systemImage: "exclamationmark.triangle")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.red)
+                    .foregroundStyle(Theme.attention)
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Tone.attention.tile)
             }
 
             HStack(spacing: 8) {
@@ -141,14 +140,9 @@ struct BankReviewSheet: View {
                         }
                     }
                 } label: {
-                    HStack(spacing: 8) {
-                        CategoryBadge(icon: category?.icon ?? CategoryIcon.fallback, color: category?.colorHex ?? 0x8E8E93, size: 26)
-                        Text(category?.name ?? "Category").font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                    picker(category?.name ?? "Category") {
+                        CategoryGlyph(icon: category?.icon ?? CategoryIcon.fallback, tint: Theme.textSecondary, size: 16)
                     }
-                    .padding(.horizontal, 10).frame(height: 40)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 Menu {
                     ForEach(accounts.filter { $0.archivedAt == nil }) { a in
@@ -157,67 +151,65 @@ struct BankReviewSheet: View {
                         }
                     }
                 } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: account?.kind.symbol ?? "creditcard").font(.caption.weight(.semibold))
-                        Text(account?.name ?? "Account").font(.subheadline.weight(.semibold)).lineLimit(1)
-                        Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Theme.textTertiary)
+                    picker(account?.name ?? "Account") {
+                        Image(systemName: account?.kind.symbol ?? "creditcard").font(.system(size: 14))
+                            .foregroundStyle(Theme.textSecondary)
                     }
-                    .padding(.horizontal, 10).frame(height: 40)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
             }
-            .foregroundStyle(Theme.textPrimary)
 
-            Text(m.text)
-                .font(.caption).foregroundStyle(Theme.textTertiary)
-                .lineLimit(3)
+            // Banks like to add the balance to their messages, so in privacy mode the text goes.
+            if !privacy {
+                Text(m.text)
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
+                    .lineLimit(3)
+            }
 
             HStack(spacing: 8) {
-                cardButton("Dismiss", filled: false) { dismissMessage(m) }
+                Button("Dismiss") { dismissMessage(m) }
+                    .buttonStyle(OutlineStyle(tint: Theme.textSecondary, height: 44))
                     .accessibilityLabel("Dismiss this message")
-                cardButton("Edit", filled: false) {
+                Button("Edit") {
                     editing = BankDraft(message: m, accountId: accountId(m), categoryId: categoryId(m))
                 }
+                .buttonStyle(OutlineStyle(tint: Theme.edit, height: 44))
                 .accessibilityLabel("Edit before adding")
-                cardButton("Add", filled: true) { add(m) }
-                    .disabled(account == nil)
-                    .accessibilityLabel(m.isCredit ? "Add income" : "Add expense")
+                Button { add(m) } label: {
+                    Text("Add").font(.subheadline.weight(.bold)).fitsBox().frame(maxWidth: .infinity).frame(height: 44 - Theme.depth)
+                }
+                .buttonStyle(BlockStyle())
+                .disabled(account == nil)
+                .accessibilityLabel(m.isCredit ? "Add income" : "Add expense")
             }
         }
         .padding(16)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
-            .strokeBorder(duplicate ? Theme.red.opacity(0.5) : Theme.separator))
+        .background(Theme.surface)
+        .overlay(Rectangle().strokeBorder(duplicate ? Theme.attention.opacity(0.6) : Theme.separator).allowsHitTesting(false))
     }
 
-    private func cardButton(_ title: String, filled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).font(.subheadline.weight(.bold))
-                .frame(maxWidth: .infinity).frame(height: 44)
-                .background(filled ? Color.white : Theme.elevated, in: Capsule())
-                .foregroundStyle(filled ? Color.black : Theme.textPrimary)
+    /// A box that opens a menu: an icon, the choice, and the arrows that say it can change.
+    private func picker<I: View>(_ title: String, @ViewBuilder icon: () -> I) -> some View {
+        HStack(spacing: 8) {
+            icon().frame(width: 20)
+            Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(Theme.textTertiary)
         }
-        .buttonStyle(PressableStyle())
+        .fitsBox()
+        .padding(.horizontal, 10)
+        .frame(height: 44)
+        .overlay(Rectangle().strokeBorder(Theme.outline))
+        .contentShape(Rectangle())
     }
 
     private var empty: some View {
-        VStack(spacing: 14) {
-            Image(systemName: "bell").font(.system(size: 34, weight: .light)).foregroundStyle(Theme.textSecondary)
-            Text("Nothing to review").font(.headline)
-            Text("Bank SMS and emails show up here as cards, ready to add in one tap. Set it up once with a Shortcuts automation, or copy a bank message and tap paste.")
-                .font(.subheadline).foregroundStyle(Theme.textSecondary)
-                .multilineTextAlignment(.center)
-            NavigationLink { BankSettings() } label: {
-                Label("Set up bank SMS & email", systemImage: "bolt.badge.automatic")
-                    .font(.subheadline.weight(.bold))
-                    .padding(.horizontal, 16).frame(height: 40)
-                    .background(Theme.elevated, in: Capsule())
-            }
-            .foregroundStyle(Theme.textPrimary)
+        VStack(spacing: 4) {
+            EmptyState(symbol: "bell", title: "Nothing to review",
+                       message: "Bank SMS and emails show up here as cards, ready to add in one tap. Set it up once with a Shortcuts automation, or copy a bank message and tap paste.")
+            NavigationLink { BankSettings() } label: { MainLabel(title: "Set up bank SMS & email") }
+                .buttonStyle(BlockStyle())
         }
-        .padding(.top, 60)
-        .padding(.horizontal, 20)
+        .padding(.top, 20)
     }
 
     // MARK: Guesses
@@ -275,7 +267,7 @@ struct BankReviewSheet: View {
         let learned = BankInbox.digitsToAccount
         guard let accountId = accountId(m),
               let entry = BankPipeline.save(m, accountId: accountId, categoryId: categoryId(m), in: context) else {
-            toasts.show("That couldn't be saved", symbol: "exclamationmark.triangle.fill")
+            toasts.show("That couldn't be saved", symbol: "exclamationmark")
             return
         }
         Haptics.success()
@@ -304,7 +296,7 @@ struct BankReviewSheet: View {
             added.append((m, entry))
         }
         guard !added.isEmpty else {
-            toasts.show("Only possible duplicates left: check them one by one", symbol: "exclamationmark.triangle.fill")
+            toasts.show("Only possible duplicates left", symbol: "exclamationmark")
             return
         }
         Haptics.success()
@@ -328,7 +320,7 @@ struct BankReviewSheet: View {
         Haptics.select()
         withAnimation { inbox.remove(m.id) }
         inbox.record(m.text, "Dismissed", skip: true)
-        toasts.show("Dismissed", symbol: "xmark.circle.fill", actionTitle: "Undo") {
+        toasts.show("Dismissed", symbol: "xmark", actionTitle: "Undo") {
             inbox.restore(m)
         }
     }

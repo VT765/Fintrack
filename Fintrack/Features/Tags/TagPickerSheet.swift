@@ -36,64 +36,68 @@ struct TagPickerSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            // Same layout as History → Filters: each group is a heading with its
-            // tags as wrapping chips, so many tags fit on one screen.
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    if canCreate { createRow }
+        SheetPage(title: "Tags", action: "Done", perform: { dismiss() }) {
+            VStack(spacing: 0) {
+                FieldBox(prompt: "Find or create a tag", text: $search, symbol: "magnifyingglass")
+                    .submitLabel(.done)
+                    .onSubmit { if canCreate { create() } }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 4)
+                // Same layout as History → Filters: each group is a heading with its
+                // tags as wrapping chips, so many tags fit on one screen.
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        if canCreate { createRow }
 
-                    if !selectedTags.isEmpty {
-                        group("Selected", symbol: "checkmark.circle") { ForEach(selectedTags) { chip($0) } }
-                    }
+                        if !selectedTags.isEmpty {
+                            group("Selected", symbol: "checkmark") { ForEach(selectedTags) { chip($0) } }
+                        }
 
-                    ForEach(liveGroups) { g in
-                        let list = liveTags.filter { $0.groupId == g.id }
-                        if !list.isEmpty || search.isEmpty {
-                            group(g.name, symbol: g.symbol) {
-                                ForEach(list) { chip($0) }
-                                addChip(g)
+                        ForEach(liveGroups) { g in
+                            let list = liveTags.filter { $0.groupId == g.id }
+                            if !list.isEmpty || search.isEmpty {
+                                group(g.name, symbol: g.symbol) {
+                                    ForEach(list) { chip($0) }
+                                    addChip(g)
+                                }
                             }
                         }
-                    }
 
-                    let loose = liveTags.filter { t in !liveGroups.contains { $0.id == t.groupId } }
-                    if !loose.isEmpty {
-                        group("Other", symbol: "number") { ForEach(loose) { chip($0) } }
-                    }
+                        let loose = liveTags.filter { t in !liveGroups.contains { $0.id == t.groupId } }
+                        if !loose.isEmpty {
+                            group("Other", symbol: "number") { ForEach(loose) { chip($0) } }
+                        }
 
-                    if !search.isEmpty, liveTags.isEmpty, !canCreate {
-                        Text("No match").font(.subheadline).foregroundStyle(Theme.textTertiary)
-                    }
+                        if !search.isEmpty, liveTags.isEmpty, !canCreate {
+                            Text("No match").font(.subheadline).foregroundStyle(Theme.textSecondary)
+                        }
 
-                    Text("Tap a tag to add it, or + to make a new one. Hold a tag to pin it: a pinned tag shows a pin and is added to every new entry until you unpin it — handy during a trip.")
-                        .font(.footnote).foregroundStyle(Theme.textSecondary)
-                }
-                .padding(20)
-            }
-            .scrollDismissesKeyboard(.interactively)
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find or create a tag")
-            .navigationTitle("Tags")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }.fontWeight(.bold)
-                }
-                if !selected.isEmpty {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Clear") { withAnimation { selected = [] } }
+                        Text("Tap a tag to add it, or + to make a new one. Hold a tag to pin it: a pinned tag shows a pin and is added to every new entry until you unpin it — handy during a trip.")
+                            .font(.footnote).foregroundStyle(Theme.textSecondary)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 16)
+                    .animation(Theme.Motion.snappy, value: canCreate)
                 }
+                .scrollDismissesKeyboard(.interactively)
             }
-            .onSubmit(of: .search) { if canCreate { create() } }
-            .alert("New tag in \(addingTo?.name ?? "")", isPresented: $showAddTag) {
-                TextField("Name, e.g. Goa", text: $draftName)
-                    .textInputAutocapitalization(.words)
-                Button("Cancel", role: .cancel) { draftName = "" }
-                Button("Add") { addTag() }
-            } message: {
-                Text("It's added to this entry too.")
+        } extra: {
+            if !selected.isEmpty {
+                Button { Haptics.select(); withAnimation(Theme.Motion.snappy) { selected = [] } } label: {
+                    Text("Clear").caps(.caption, weight: .bold).foregroundStyle(Theme.accent)
+                        .frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
             }
+        }
+        .alert("New tag in \(addingTo?.name ?? "")", isPresented: $showAddTag) {
+            TextField("Name, e.g. Goa", text: $draftName)
+                .textInputAutocapitalization(.words)
+            Button("Cancel", role: .cancel) { draftName = "" }
+            Button("Add") { addTag() }
+        } message: {
+            Text("It's added to this entry too.")
         }
         .onAppear { newGroupId = newGroupId ?? liveGroups.first?.id }
     }
@@ -103,33 +107,43 @@ struct TagPickerSheet: View {
     }
 
     private var createRow: some View {
-        HStack {
+        HStack(spacing: 10) {
             Button(action: create) {
-                Label("Create #\(newName)", systemImage: "plus.circle.fill")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(Theme.textPrimary)
+                HStack(spacing: 8) {
+                    Image(systemName: "plus").font(.subheadline.weight(.bold))
+                    Text("Create #\(newName)").font(.subheadline.weight(.bold)).lineLimit(1)
+                }
+                .padding(.horizontal, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 43)
             }
-            Spacer()
+            .buttonStyle(BlockStyle())
             Menu {
                 ForEach(liveGroups) { g in
-                    Button { newGroupId = g.id } label: { Label(g.name, systemImage: g.symbol) }
+                    Button { newGroupId = g.id } label: { Label(g.name, systemImage: g.id == newGroupId ? "checkmark" : g.symbol) }
                 }
             } label: {
-                Text("in \(liveGroups.first { $0.id == newGroupId }?.name ?? "Group")")
-                    .font(.subheadline.weight(.semibold))
+                HStack(spacing: 6) {
+                    Text("in \(liveGroups.first { $0.id == newGroupId }?.name ?? "Group")").font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(Theme.textTertiary)
+                }
+                .foregroundStyle(Theme.textPrimary)
+                .padding(.horizontal, 12)
+                .frame(height: 46)
+                .overlay(Rectangle().strokeBorder(Theme.outline))
+                .contentShape(Rectangle())
             }
         }
-        .padding(14)
-        .background(Theme.elevated, in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
+        .transition(.opacity)
     }
 
     private func group<C: View>(_ title: String, symbol: String, @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                Image(systemName: symbol).font(.caption.weight(.bold)).foregroundStyle(Theme.textSecondary)
+                Image(systemName: symbol).font(.caption.weight(.medium)).foregroundStyle(Theme.textSecondary)
                 SectionHeader(title: title)
             }
-            FlowLayout(spacing: 8) { content() }
+            FlowLayout(spacing: 9) { content() }
         }
     }
 
@@ -137,7 +151,7 @@ struct TagPickerSheet: View {
     private func chip(_ t: Tag) -> some View {
         let on = selected.contains(t.id)
         let pinned = active.contains(t.id)
-        return PillChip(title: "#\(t.name)", symbol: pinned ? "pin.fill" : nil, selected: on) {
+        return Chip(title: "#\(t.name)", symbol: pinned ? "pin.fill" : nil, selected: on) {
             withAnimation(Theme.Motion.snappy) {
                 if on { selected.removeAll { $0 == t.id } } else { selected.append(t.id) }
             }
@@ -170,10 +184,10 @@ struct TagPickerSheet: View {
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 13, weight: .bold))
-                .foregroundStyle(Theme.textPrimary)
-                .frame(width: 34, height: 34)
-                .background(Theme.elevated, in: Circle())
-                .overlay(Circle().strokeBorder(Theme.separator))
+                .foregroundStyle(Theme.textSecondary)
+                .frame(width: 36, height: 36)
+                .overlay(Rectangle().strokeBorder(Theme.textTertiary, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                .contentShape(Rectangle().inset(by: -4))
         }
         .buttonStyle(PressableStyle())
         .accessibilityLabel("New tag in \(g.name)")

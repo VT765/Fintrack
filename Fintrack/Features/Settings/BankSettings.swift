@@ -16,45 +16,45 @@ struct BankSettings: View {
     @State private var testText = ""
 
     var body: some View {
-        List {
+        PageList {
             Section {
                 Toggle(isOn: $autoLog) {
-                    Label("Auto-log", systemImage: "bolt")
+                    Label("Auto-log", symbol: "bolt")
                 }
                 .onChange(of: autoLog) { BankInbox.autoLog = autoLog }
                 Toggle(isOn: $notify) {
-                    Label("“Review in Fintrack” alerts", systemImage: "bell.badge")
+                    Label("“Review in Fintrack” alerts", symbol: "bell.badge")
                 }
                 .onChange(of: notify) {
                     BankInbox.notify = notify
                     if notify { Task { _ = await BankPipeline.askForNotifications() } }
                 }
             } footer: {
-                Text("With auto-log on, a payment goes straight to History when Fintrack knows its account and it isn't a possible duplicate. Everything else waits under the bell on the Add screen.")
+                Footnote("With auto-log on, a payment goes straight to History when Fintrack knows its account and it isn't a possible duplicate. Everything else waits under the bell on the Add screen.")
             }
 
             Section {
                 VStack(alignment: .leading, spacing: 14) {
-                    Label("Bank SMS", systemImage: "message").font(.headline)
-                    step(1, "New automation",
-                         "Open Shortcuts → Automation → + → Message. Under “Message Contains” type “Rs.”, choose “Run Immediately”, then Next. Banks word payments differently (“Sent”, “debited”, “Dr.”), but almost all write “Rs.”.")
-                    step(2, "Add Fintrack's action",
-                         "Pick “Add from Bank Message” (Fintrack). Message should show a blue “Shortcut Input” bubble. If it's empty, tap Message once and choose “Shortcut Input” in the row above the keyboard (don't type). Tap Done.")
-                    step(3, "Once more for INR",
-                         "Make a second automation the same way with “INR”, for banks that write amounts as “INR 500”. Fintrack ignores messages that aren't payments (OTPs, offers, reminders), so a wide trigger is fine.")
+                    Label("Bank SMS", symbol: "message").font(.headline)
+                    GuideStep(number: 1, title: "New automation",
+                         detail: "Open Shortcuts → Automation → + → Message. Under “Message Contains” type “Rs.”, choose “Run Immediately”, then Next. Banks word payments differently (“Sent”, “debited”, “Dr.”), but almost all write “Rs.”.")
+                    GuideStep(number: 2, title: "Add Fintrack's action",
+                         detail: "Pick “Add from Bank Message” (Fintrack). Message should show a blue “Shortcut Input” bubble. If it's empty, tap Message once and choose “Shortcut Input” in the row above the keyboard (don't type). Tap Done.")
+                    GuideStep(number: 3, title: "Once more for INR",
+                         detail: "Make a second automation the same way with “INR”, for banks that write amounts as “INR 500”. Fintrack ignores messages that aren't payments (OTPs, offers, reminders), so a wide trigger is fine.")
                 }
                 .padding(.vertical, 6)
             }
 
             Section {
                 VStack(alignment: .leading, spacing: 14) {
-                    Label("Bank email", systemImage: "envelope").font(.headline)
-                    step(1, "New automation",
-                         "Shortcuts → Automation → + → Email. Set “Sender” to your bank's alert address (for example alerts@hdfcbank.net), or “Subject Contains” to “transaction”. Choose “Run Immediately”, then Next.")
-                    step(2, "Add Fintrack's action",
-                         "Pick “Add from Bank Message” (Fintrack) and set Message to “Shortcut Input”, then tap it and choose the email's body. Tap Done.")
-                    step(3, "One per bank",
-                         "Repeat for each bank that emails you. The Mail app must have that inbox.")
+                    Label("Bank email", symbol: "envelope").font(.headline)
+                    GuideStep(number: 1, title: "New automation",
+                         detail: "Shortcuts → Automation → + → Email. Set “Sender” to your bank's alert address (for example alerts@hdfcbank.net), or “Subject Contains” to “transaction”. Choose “Run Immediately”, then Next.")
+                    GuideStep(number: 2, title: "Add Fintrack's action",
+                         detail: "Pick “Add from Bank Message” (Fintrack) and set Message to “Shortcut Input”, then tap it and choose the email's body. Tap Done.")
+                    GuideStep(number: 3, title: "One per bank",
+                         detail: "Repeat for each bank that emails you. The Mail app must have that inbox.")
                 }
                 .padding(.vertical, 6)
 
@@ -62,17 +62,20 @@ struct BankSettings: View {
                     guard let url = URL(string: "shortcuts://") else { return }
                     openURL(url)
                 } label: {
-                    Label("Open Shortcuts", systemImage: "square.on.square")
+                    Text("Open Shortcuts")
                 }
+                .buttonStyle(OutlineStyle())
+                .padding(.top, 16)
+                .bareRow(bottom: 12)
                 ShortcutsLink()
                     .shortcutsLinkStyle(.automaticOutline)
                     .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
+                    .bareRow()
             } footer: {
-                Text("iPhone apps can't read your messages or email, so Shortcuts hands each one to Fintrack. Nothing leaves your phone. OTPs, payment requests, reminders, balance alerts, failed payments and offers are ignored.")
+                Footnote("iPhone apps can't read your messages or email, so Shortcuts hands each one to Fintrack. Nothing leaves your phone. OTPs, payment requests, reminders, balance alerts, failed payments and offers are ignored.")
             }
 
-            Section("Message tester") {
+            Section(caps: "Message tester") {
                 TextField("Paste a bank SMS or email", text: $testText, axis: .vertical)
                     .lineLimit(3...8)
                 if !testText.isEmpty { testResult }
@@ -93,15 +96,15 @@ struct BankSettings: View {
                         BankInbox.digitsToAccount = learned
                     }
                 } header: {
-                    Text("Remembered cards")
+                    BoxHeading(title: "Remembered cards")
                 } footer: {
-                    Text("Learned when you add a message. The next one from that card goes to the same account. Swipe to forget.")
+                    Footnote("Learned when you add a message. The next one from that card goes to the same account. Swipe to forget.")
                 }
             }
 
             Section {
                 if inbox.log.isEmpty {
-                    Text("No messages yet").foregroundStyle(Theme.textTertiary)
+                    Text("No messages yet").foregroundStyle(Theme.textSecondary)
                 }
                 ForEach(inbox.log) { item in
                     VStack(alignment: .leading, spacing: 4) {
@@ -117,19 +120,22 @@ struct BankSettings: View {
                 }
             } header: {
                 HStack {
-                    Text("Recent messages")
-                    Spacer()
+                    SectionHeader(title: "Recent messages")
                     if !inbox.log.isEmpty {
-                        Button("Clear") { inbox.clearLog() }.font(.caption.weight(.semibold)).textCase(nil)
+                        Button { inbox.clearLog() } label: {
+                            Text("Clear").caps(.caption, weight: .bold).foregroundStyle(Theme.accent)
+                                .frame(minWidth: 44, minHeight: 32, alignment: .trailing)
+                                .contentShape(Rectangle().inset(by: -6))
+                        }
+                        .textCase(nil)
                     }
                 }
+                .boxHeader()
             } footer: {
-                Text("Every message the automation sent, and what Fintrack did with it. If a payment never showed up, look here.")
+                Footnote("Every message the automation sent, and what Fintrack did with it. If a payment never showed up, look here.")
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Theme.background)
-        .navigationTitle("Bank SMS & email")
+        .navigationTitle("bank SMS & email")
         .onAppear {
             inbox.reload()
             learned = BankInbox.digitsToAccount
@@ -171,20 +177,5 @@ struct BankSettings: View {
 
     private func accountName(_ id: String?) -> String {
         accounts.first { $0.id.uuidString == id }?.name ?? "Deleted account"
-    }
-
-    private func step(_ n: Int, _ title: String, _ detail: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text("\(n)")
-                .font(.system(size: 14, weight: .heavy, design: .rounded))
-                .foregroundStyle(.black)
-                .frame(width: 26, height: 26)
-                .background(Color.white, in: Circle())
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.subheadline.weight(.bold))
-                Text(detail).font(.footnote).foregroundStyle(Theme.textSecondary)
-            }
-        }
-        .accessibilityElement(children: .combine)
     }
 }

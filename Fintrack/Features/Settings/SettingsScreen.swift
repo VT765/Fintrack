@@ -13,46 +13,46 @@ struct SettingsScreen: View {
     @State private var restoreError: String?
 
     var body: some View {
-        List {
-            Section("Data") {
-                NavigationLink { AccountsSettings() } label: { Label("Accounts", systemImage: "creditcard") }
-                NavigationLink { CategoriesSettings() } label: { Label("Categories", systemImage: "square.grid.2x2") }
-                NavigationLink { PeopleSettings() } label: { Label("People & groups", systemImage: "person.2") }
-                NavigationLink { TagsSettings() } label: { Label("Tags", systemImage: "number") }
-                NavigationLink { ImportScreen() } label: { Label("Import spreadsheet", systemImage: "tablecells") }
+        PageList {
+            Section(caps: "Data") {
+                NavigationLink { AccountsSettings() } label: { Label("Accounts", symbol: "creditcard") }
+                NavigationLink { CategoriesSettings() } label: { Label("Categories", symbol: "square.grid.2x2") }
+                NavigationLink { PeopleSettings() } label: { Label("People & groups", symbol: "person.2") }
+                NavigationLink { TagsSettings() } label: { Label("Tags", symbol: "number") }
+                NavigationLink { ImportScreen() } label: { Label("Import spreadsheet", symbol: "tablecells") }
             }
-            Section("Quick entry") {
-                NavigationLink { ShortcutsSettings() } label: { Label("Siri & Back Tap", systemImage: "hand.tap") }
-                NavigationLink { BankSettings() } label: { Label("Bank SMS & email", systemImage: "bell.badge") }
-            }
-            Section {
-                Toggle(isOn: $privacy.animation()) { Label("Privacy mode", systemImage: "eye.slash") }
-            } footer: {
-                Text("Masks every amount as ₹••• until you turn it off.")
+            Section(caps: "Quick entry") {
+                NavigationLink { ShortcutsSettings() } label: { Label("Siri & Back Tap", symbol: "hand.tap") }
+                NavigationLink { BankSettings() } label: { Label("Bank SMS & email", symbol: "bell.badge") }
             }
             Section {
-                Button { export() } label: { Label("Export backup", systemImage: "square.and.arrow.up") }
-                Button { importing = true } label: { Label("Restore from backup", systemImage: "arrow.clockwise.icloud") }
+                Toggle(isOn: $privacy.animation()) { Label("Privacy mode", symbol: "eye.slash") }
             } header: {
-                Text("Backup")
+                BoxHeading(title: "Privacy")
             } footer: {
-                Text("A single JSON file (fintrack-backup-v2.json) with every account, category, person, group, tag and entry. Save it to Files or iCloud Drive. Older v1 backups still restore.")
+                Footnote("Shows ₹••• in place of your account balances, total balance and income. What you spend and your dues stay visible. The eye on your balance in Profile does the same.")
             }
             Section {
-                HStack(spacing: 14) {
-                    LogoTile(size: 52)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Wordmark(size: 15)
+                Button { export() } label: { Label("Export backup", symbol: "square.and.arrow.up") }
+                Button { importing = true } label: { Label("Restore from backup", symbol: "arrow.clockwise.icloud") }
+            } header: {
+                BoxHeading(title: "Backup")
+            } footer: {
+                Footnote("A single JSON file (fintrack-backup-v2.json) with every account, category, person, group, tag and entry. Save it to Files or iCloud Drive. Older v1 backups still restore.")
+            }
+            Section {
+                HStack(spacing: 16) {
+                    LogoTile(size: 54)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Wordmark(size: 16)
                         Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0") · Offline · No ads")
                             .font(.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
-                .padding(.vertical, 4)
+                .bareRow(bottom: 12)
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Theme.background)
-        .navigationTitle("Settings")
+        .navigationTitle("settings")
         .sheet(item: $exportURL) { url in
             ShareSheet(items: [url])
         }
@@ -82,7 +82,7 @@ struct SettingsScreen: View {
         do {
             exportURL = try Backup.writeTemp(Backup.make(context))
         } catch {
-            toasts.show("Export failed", symbol: "exclamationmark.triangle.fill")
+            toasts.show("Export failed", symbol: "exclamationmark")
         }
     }
 
@@ -111,41 +111,40 @@ struct ShareSheet: UIViewControllerRepresentable {
 // MARK: - Accounts
 
 struct AccountsSettings: View {
+    @AppStorage("privacyMode") private var privacy = false
     @Query(sort: \Account.sortOrder) private var accounts: [Account]
     @State private var editing: Account?
     @State private var adding = false
 
     var body: some View {
-        List {
-            Section("Active") {
+        PageList {
+            Section(caps: "Active") {
                 ForEach(accounts.filter { $0.archivedAt == nil }) { a in
                     Button { editing = a } label: { row(a) }
                 }
             }
             let archived = accounts.filter { $0.archivedAt != nil }
             if !archived.isEmpty {
-                Section("Archived") {
+                Section(caps: "Archived") {
                     ForEach(archived) { a in Button { editing = a } label: { row(a) }.opacity(0.6) }
                 }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Theme.background)
-        .navigationTitle("Accounts")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add account")
-            }
-        }
-        .sheet(item: $editing) { a in AccountEditor(account: a, nextOrder: accounts.count).presentationBackground(Theme.surface) }
-        .sheet(isPresented: $adding) { AccountEditor(account: nil, nextOrder: accounts.count).presentationBackground(Theme.surface) }
+        .navigationTitle("accounts")
+        .toolbar { BarButton(symbol: "plus", label: "Add account") { adding = true } }
+        .sheet(item: $editing) { a in AccountEditor(account: a, nextOrder: accounts.count) }
+        .sheet(isPresented: $adding) { AccountEditor(account: nil, nextOrder: accounts.count) }
     }
 
     private func row(_ a: Account) -> some View {
-        HStack {
-            Label(a.name, systemImage: a.kind.symbol).foregroundStyle(Theme.textPrimary)
+        HStack(spacing: 12) {
+            SymbolBadge(symbol: a.kind.symbol, size: 38)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(a.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+                Text("Opening balance \(Money.text(a.openingBalance, hidden: privacy))").font(.caption).foregroundStyle(Theme.textSecondary)
+            }
             Spacer()
-            Text("Opening \(Money.format(a.openingBalance))").font(.caption).foregroundStyle(Theme.textSecondary)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.textTertiary)
         }
     }
 }
@@ -162,41 +161,30 @@ struct AccountEditor: View {
     @State private var opening = ""
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Picker("Type", selection: $kind) {
-                    ForEach(AccountKind.pickable, id: \.self) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
+        SheetPage(title: account == nil ? "New account" : "Edit account", action: "Save",
+                  enabled: !name.trimmingCharacters(in: .whitespaces).isEmpty, perform: save) {
+            SheetForm {
+                SegmentSwitch(options: AccountKind.pickable, selection: $kind, symbol: { $0.symbol }) { $0.title }
+                    .bareRow(bottom: 12)
+                FieldBox(prompt: "Account name", text: $name)
+                    .bareRow(bottom: 6)
                 if kind == .bank {
-                    Picker("Bank", selection: $bank) {
-                        ForEach(Seed.banks, id: \.self) { Text($0).tag($0) }
-                        Text("Other").tag("Other")
-                    }
+                    PickRow(title: "Bank", options: Seed.banks + ["Other"], selection: $bank) { $0 }
                     .onChange(of: bank) { _, b in if name.isEmpty || Seed.banks.contains(where: { "\($0) Bank" == name }) { name = b == "Other" ? "" : "\(b) Bank" } }
                 }
-                TextField("Account name", text: $name)
                 HStack {
                     Text("Opening balance")
                     Spacer()
-                    TextField("0", text: $opening).keyboardType(.numbersAndPunctuation).multilineTextAlignment(.trailing)
+                    TextField("0", text: $opening, prompt: Text("0").foregroundStyle(Theme.textTertiary)).keyboardType(.numbersAndPunctuation).multilineTextAlignment(.trailing)
+                        .fontWeight(.semibold)
                 }
                 if let account {
-                    Button(account.archivedAt == nil ? "Archive account" : "Unarchive account", role: account.archivedAt == nil ? .destructive : nil) {
+                    Button(account.archivedAt == nil ? "Archive account" : "Unarchive account") {
                         account.archivedAt = account.archivedAt == nil ? .now : nil
                         try? context.save()
                         dismiss()
                     }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            .navigationTitle(account == nil ? "New account" : "Edit account")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save", action: save).fontWeight(.bold).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .foregroundStyle(account.archivedAt == nil ? Theme.danger : Theme.accent)
                 }
             }
         }
@@ -242,78 +230,100 @@ struct CategoriesSettings: View {
     @State private var adding = false
     @State private var addingSubTo: Category?
     @State private var editingCategory: Category?
+    @State private var editMode: EditMode = .inactive
+    /// The categories whose sub-categories are showing.
+    @State private var open: Set<UUID> = []
 
     var body: some View {
         let roots = categories.filter { $0.side == side && $0.parentId == nil }
-        List {
-            Picker("Side", selection: $side) {
-                Text("Debit").tag(CategorySide.debit)
-                Text("Credit").tag(CategorySide.credit)
-            }
-            .pickerStyle(.segmented)
-            .listRowBackground(Color.clear)
+        let active = roots.filter { $0.archivedAt == nil }
+        PageList {
+            SegmentSwitch(options: [CategorySide.debit, .credit], selection: $side,
+                          symbol: { ($0 == .debit ? EntryKind.debit : .credit).symbol }) { $0 == .debit ? "Debit" : "Credit" }
+                .bareRow()
 
             Section {
-                ForEach(roots.filter { $0.archivedAt == nil }) { c in
-                    DisclosureGroup {
-                        ForEach(categories.filter { $0.parentId == c.id && $0.archivedAt == nil }) { s in
-                            Text(s.name).swipeActions { Button("Archive") { archive(s) }.tint(Theme.orange) }
-                        }
-                        if side == .debit {
-                            Button { addingSubTo = c } label: { Label("Add sub-category", systemImage: "plus") }
-                        }
-                    } label: {
-                        HStack(spacing: 12) {
-                            CategoryBadge(icon: c.icon, color: c.colorHex, size: 34)
-                            Text(c.name)
-                            Spacer()
-                            if c.pinned { Image(systemName: "pin.fill").font(.caption).foregroundStyle(Theme.accent) }
-                        }
-                    }
-                    .swipeActions(edge: .leading) {
-                        Button(c.pinned ? "Unpin" : "Pin") { c.pinned.toggle(); try? context.save() }.tint(Theme.accent)
-                        Button("Edit") { editingCategory = c }.tint(Theme.textTertiary)
-                    }
-                    .contextMenu {
-                        Button { editingCategory = c } label: { Label("Edit icon and colour", systemImage: "paintbrush") }
-                    }
-                    .swipeActions(edge: .trailing) {
-                        Button("Archive") { archive(c) }.tint(Theme.orange)
+                ForEach(lines(active)) { line in
+                    switch line {
+                    case .category(let c): row(c)
+                    case .sub(let s):
+                        Text(s.name)
+                            .font(.subheadline)
+                            .padding(.leading, 46)
+                            .swipeActions { Button("Archive") { archive(s) }.tint(Theme.Swipe.remove) }
+                    case .add(let c):
+                        Button { addingSubTo = c } label: { Label("Add sub-category", systemImage: "plus").foregroundStyle(Theme.textSecondary) }
+                            .font(.subheadline)
+                            .padding(.leading, 46)
                     }
                 }
-                .onMove { from, to in move(roots.filter { $0.archivedAt == nil }, from: from, to: to) }
+                // Not while a category is open: the rows under it would stay behind.
+                .onMove(perform: open.isEmpty || editMode.isEditing ? { from, to in move(active, from: from, to: to) } : nil)
             } footer: {
-                Text("Quick Add sorts by how often you use each category. Swipe right to pin one to the front; drag to reorder.")
+                Footnote("Quick Add sorts by how often you use each category. Swipe right to pin one to the front; drag to reorder.")
             }
 
             let archived = roots.filter { $0.archivedAt != nil }
             if !archived.isEmpty {
-                Section("Archived") {
+                Section(caps: "Archived") {
                     ForEach(archived) { c in
-                        HStack(spacing: 12) { CategoryBadge(icon: c.icon, color: c.colorHex, size: 30); Text(c.name); Spacer() }
+                        HStack(spacing: 12) { CategoryBadge(icon: c.icon, size: 30); Text(c.name); Spacer() }
                             .opacity(0.6)
-                            .swipeActions { Button("Restore") { c.archivedAt = nil; try? context.save() }.tint(Theme.green) }
+                            .swipeActions { Button("Restore") { c.archivedAt = nil; try? context.save() }.tint(Theme.Swipe.plain) }
                     }
                 }
             }
         }
-        .scrollContentBackground(.hidden)
-        .background(Theme.background)
-        .navigationTitle("Categories")
+        .navigationTitle("categories")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { EditButton() }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { adding = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add category")
+            ReorderButton(mode: $editMode)
+            BarButton(symbol: "plus", label: "Add category") { adding = true }
+        }
+        .environment(\.editMode, $editMode)
+        .sheet(isPresented: $adding) { CategoryEditor(side: side, parent: nil, nextOrder: roots.count) }
+        .sheet(item: $editingCategory) { c in CategoryEditor(side: side, parent: nil, nextOrder: 0, editing: c) }
+        .sheet(item: $addingSubTo) { p in
+            CategoryEditor(side: side, parent: p, nextOrder: 99).presentationDetents([.height(250)])
+        }
+    }
+
+    /// One row of the list. A list can only move things that are a single row, so what an
+    /// open category shows are rows of their own, in line with its name.
+    private enum Line: Identifiable {
+        case category(Category), sub(Category), add(Category)
+
+        var id: String {
+            switch self {
+            case .category(let c), .sub(let c): c.id.uuidString
+            case .add(let c): "add to \(c.id)"
             }
         }
-        .sheet(isPresented: $adding) {
-            CategoryEditor(side: side, parent: nil, nextOrder: roots.count).presentationBackground(Theme.surface)
+    }
+
+    private func lines(_ active: [Category]) -> [Line] {
+        active.flatMap { c -> [Line] in
+            guard open.contains(c.id), !editMode.isEditing else { return [.category(c)] }
+            let subs = categories.filter { $0.parentId == c.id && $0.archivedAt == nil }
+            return [.category(c)] + subs.map(Line.sub) + (side == .debit ? [.add(c)] : [])
         }
-        .sheet(item: $editingCategory) { c in
-            CategoryEditor(side: side, parent: nil, nextOrder: 0, editing: c).presentationBackground(Theme.surface)
+    }
+
+    private func row(_ c: Category) -> some View {
+        OpeningRow(isOpen: Binding(get: { open.contains(c.id) },
+                                   set: { if $0 { open.insert(c.id) } else { open.remove(c.id) } })) {
+            CategoryBadge(icon: c.icon, size: 34)
+            Text(c.name).foregroundStyle(Theme.textPrimary)
+            if c.pinned { Image(systemName: "pin.fill").font(.caption).foregroundStyle(Theme.textSecondary).accessibilityLabel("Pinned") }
         }
-        .sheet(item: $addingSubTo) { p in
-            CategoryEditor(side: side, parent: p, nextOrder: 99).presentationBackground(Theme.surface)
+        .swipeActions(edge: .leading) {
+            Button(c.pinned ? "Unpin" : "Pin") { c.pinned.toggle(); try? context.save() }.tint(Theme.Swipe.plain)
+            Button("Edit") { editingCategory = c }.tint(Theme.Swipe.edit)
+        }
+        .contextMenu {
+            Button { editingCategory = c } label: { Label("Edit icon and colour", systemImage: "paintbrush") }
+        }
+        .swipeActions(edge: .trailing) {
+            Button("Archive") { archive(c) }.tint(Theme.Swipe.remove)
         }
     }
 
@@ -342,76 +352,102 @@ struct CategoryEditor: View {
     @Query private var allCategories: [Category]
     @State private var name = ""
     @State private var icon = "tag"
-    @State private var color = 0xCFBA94
+    @State private var color = 0xFF9F0A
 
     private let icons = CategoryIcon.choices
-    private let colors = [0xCFBA94, 0x6DB892, 0x0A84FF, 0x5E5CE6, 0xBF5AF2, 0xFF375F, 0xFF453A, 0xFF9F0A, 0xFFD60A, 0x64D2FF, 0xAC8E68, 0xF2E8D5]
+
+    /// Twelve hues that stay apart from each other, plus the category's own if it is another one.
+    private var colors: [Int] {
+        let base = [0xFF9F0A, 0xFFD60A, 0xA8D93B, 0x30D158, 0x2CC9B5, 0x64D2FF,
+                    0x0A84FF, 0x5E5CE6, 0xBF5AF2, 0xFF5FB0, 0xFF453A, 0xAC8E68]
+        guard let own = editing?.colorHex, !base.contains(own) else { return base }
+        // Some stored colours are drawn as one of these; then it takes that one's place.
+        if let twin = base.firstIndex(of: Palette.distinctCategory(own)) {
+            var all = base
+            all[twin] = own
+            return all
+        }
+        return base + [own]
+    }
+
+    private var clean: String { name.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                TextField(parent == nil ? "Category name" : "Sub-category of \(parent!.name)", text: $name)
-                if parent == nil {
-                    Section("Icon") {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 10) {
-                            ForEach(icons, id: \.self) { i in
-                                CategoryGlyph(icon: i, tint: icon == i ? Theme.categoryIcon(color) : Theme.textSecondary, size: 20)
-                                    .frame(width: 44, height: 44)
-                                    .background(icon == i ? Theme.categoryIcon(color, opacity: 0.18) : .clear, in: RoundedRectangle(cornerRadius: 12))
-                                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(icon == i ? Theme.categoryIcon(color) : .clear, lineWidth: 1.5))
-                                    .contentShape(Rectangle())
-                                    .onTapGesture { icon = i; Haptics.select() }
-                                    .accessibilityLabel(i.replacingOccurrences(of: ".", with: " "))
-                                    .accessibilityAddTraits(icon == i ? [.isButton, .isSelected] : .isButton)
+        SheetPage(title: editing != nil ? "Edit category" : parent == nil ? "New category" : "New sub-category",
+                  action: editing == nil ? "Add" : "Save", enabled: !clean.isEmpty, perform: save) {
+            if let parent {
+                FieldBox(prompt: "Sub-category of \(parent.name)", text: $name, startsFocused: true)
+                    .padding(.horizontal, 20)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        // The category as Insights shows it, while it is being made.
+                        HStack(spacing: 14) {
+                            CategoryBadge(icon: icon, size: 56, tone: .category(color))
+                                .id(icon)
+                                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                            FieldBox(prompt: "Category name", text: $name)
+                        }
+                        VStack(alignment: .leading, spacing: 12) {
+                            SectionHeader(title: "Colour in Insights")
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 6) {
+                                ForEach(colors, id: \.self) { swatch($0) }
                             }
                         }
-                    }
-                    Section("Colour") {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 6), spacing: 10) {
-                            ForEach(colors, id: \.self) { c in
-                                Circle().fill(Theme.category(c)).frame(width: 32, height: 32)
-                                    .overlay(Circle().strokeBorder(.white, lineWidth: color == c ? 3 : 0))
-                                    .onTapGesture { color = c; Haptics.select() }
-                            }
+                        VStack(alignment: .leading, spacing: 12) {
+                            SectionHeader(title: "Icon")
+                            IconGrid(symbols: icons, selection: $icon)
                         }
                     }
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 20)
                 }
-            }
-            .scrollContentBackground(.hidden)
-            .navigationTitle(editing != nil ? "Edit category" : parent == nil ? "New category" : "New sub-category")
-            .onAppear {
-                guard let editing else { return }
-                name = editing.name; color = editing.colorHex
-                icon = CategoryIcon.isSymbol(editing.icon) ? editing.icon : (CategoryIcon.symbol(forEmoji: editing.icon) ?? "tag")
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(editing == nil ? "Add" : "Save") {
-                        if let editing {
-                            // Sub-categories share their parent's icon and colour.
-                            editing.name = name.trimmingCharacters(in: .whitespaces)
-                            for c in allCategories where c.id == editing.id || c.parentId == editing.id {
-                                c.icon = icon; c.colorHex = color
-                            }
-                            try? context.save()
-                            Haptics.success()
-                            dismiss()
-                            return
-                        }
-                        let c = Category(name: name.trimmingCharacters(in: .whitespaces), side: side,
-                                         icon: parent?.icon ?? icon, colorHex: parent?.colorHex ?? color,
-                                         parentId: parent?.id, sortOrder: nextOrder)
-                        context.insert(c)
-                        try? context.save()
-                        Haptics.success()
-                        dismiss()
-                    }
-                    .fontWeight(.bold)
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
+                .scrollDismissesKeyboard(.interactively)
             }
         }
+        .onAppear {
+            guard let editing else { return }
+            name = editing.name; color = editing.colorHex
+            icon = CategoryIcon.isSymbol(editing.icon) ? editing.icon : (CategoryIcon.symbol(forEmoji: editing.icon) ?? "tag")
+        }
+    }
+
+    private func swatch(_ c: Int) -> some View {
+        let t = Tone.category(c)
+        return Button {
+            Haptics.select()
+            withAnimation(Theme.Motion.snappy) { color = c }
+        } label: {
+            t.color.frame(width: 34, height: 34)
+                .overlay {
+                    if color == c {
+                        Image(systemName: "checkmark").font(.system(size: 14, weight: .heavy)).foregroundStyle(t.label)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
+                .padding(4)
+                .overlay { if color == c { Rectangle().strokeBorder(t.color, lineWidth: 1.5) } }
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel("Colour \((colors.firstIndex(of: c) ?? 0) + 1)")
+        .accessibilityAddTraits(color == c ? .isSelected : [])
+    }
+
+    private func save() {
+        if let editing {
+            // Sub-categories share their parent's icon and colour.
+            editing.name = clean
+            for c in allCategories where c.id == editing.id || c.parentId == editing.id {
+                c.icon = icon; c.colorHex = color
+            }
+        } else {
+            context.insert(Category(name: clean, side: side, icon: parent?.icon ?? icon, colorHex: parent?.colorHex ?? color,
+                                    parentId: parent?.id, sortOrder: nextOrder))
+        }
+        try? context.save()
+        Haptics.success()
+        dismiss()
     }
 }

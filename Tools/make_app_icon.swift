@@ -1,100 +1,57 @@
-#!/usr/bin/env swift
-// Renders the Fintrack app icon (1024×1024) in three appearances.
-// Usage: swift Tools/make_app_icon.swift <output-dir>
+// Renders the Fintrack app icon (1024×1024) in its three appearances, using the same
+// `Coin` the splash screen spins. Run from the repo root:
 //
-// The mark is the rupee sign from the FINT₹ACK wordmark: a white ₹ in the
-// system font (semibold, expanded width, like `LogoMark` in the app) on a
-// graphite-to-black tile.
+//   xcrun swiftc -swift-version 6 -default-isolation MainActor -parse-as-library -o /tmp/make_app_icon \
+//     Tools/make_app_icon.swift Fintrack/DesignSystem/{Palette,Coin}.swift \
+//     && /tmp/make_app_icon Fintrack/Assets.xcassets/AppIcon.appiconset
 
 import AppKit
-import CoreGraphics
-import CoreText
+import SwiftUI
 
-let size: CGFloat = 1024
-let outDir = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "."
-
-func rgb(_ hex: UInt32, _ a: CGFloat = 1) -> CGColor {
-    CGColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
-            green: CGFloat((hex >> 8) & 0xFF) / 255,
-            blue: CGFloat(hex & 0xFF) / 255, alpha: a)
+// The app has these in Theme.swift, which needs iOS.
+extension Color {
+    init(_ rgb: RGB, opacity: Double = 1) { self.init(.sRGB, red: rgb.r, green: rgb.g, blue: rgb.b, opacity: opacity) }
 }
 
-/// The ₹ glyph as a path, centred in the icon. CoreGraphics' y axis points up.
-func rupeePath() -> CGPath {
-    var font = NSFont.systemFont(ofSize: size * 0.68, weight: .semibold)
-    let expanded = font.fontDescriptor.addingAttributes([
-        .traits: [NSFontDescriptor.TraitKey.width: 0.2, NSFontDescriptor.TraitKey.weight: NSFont.Weight.semibold.rawValue],
-    ])
-    font = NSFont(descriptor: expanded, size: font.pointSize) ?? font
+private enum Appearance: String, CaseIterable {
+    case standard = "AppIcon", dark = "AppIcon-Dark", tinted = "AppIcon-Tinted"
+}
 
-    let line = CTLineCreateWithAttributedString(
-        NSAttributedString(string: "₹", attributes: [.font: font]))
-    let runs = CTLineGetGlyphRuns(line) as! [CTRun]
-    let path = CGMutablePath()
-    for run in runs {
-        let attrs = CTRunGetAttributes(run) as NSDictionary
-        let runFont = attrs[kCTFontAttributeName] as! CTFont
-        let count = CTRunGetGlyphCount(run)
-        var glyphs = [CGGlyph](repeating: 0, count: count)
-        var positions = [CGPoint](repeating: .zero, count: count)
-        CTRunGetGlyphs(run, CFRange(location: 0, length: count), &glyphs)
-        CTRunGetPositions(run, CFRange(location: 0, length: count), &positions)
-        for (g, p) in zip(glyphs, positions) {
-            if let gp = CTFontCreatePathForGlyph(runFont, g, nil) {
-                path.addPath(gp, transform: CGAffineTransform(translationX: p.x, y: p.y))
+private struct Icon: View {
+    let appearance: Appearance
+
+    var body: some View {
+        ZStack {
+            switch appearance {
+            case .standard: Color(RGB(Palette.background))
+            // iOS puts its own ground under a dark icon.
+            case .dark: Color.clear
+            // Drawn in greys on black; iOS adds the colour.
+            case .tinted: Color.black
             }
+            // The rings of the dial behind the amount on the Add screen.
+            ForEach(0..<4, id: \.self) { i in
+                Circle().stroke(Color(RGB(Palette.text), opacity: 0.36 * pow(0.62, Double(i))), lineWidth: 5)
+                    .frame(width: 840 + CGFloat(i) * 140, height: 840 + CGFloat(i) * 140)
+            }
+            Coin(angle: 34).frame(width: 820, height: 820)
+        }
+        .frame(width: 1024, height: 1024)
+    }
+}
+
+@main
+struct MakeAppIcon {
+    static func main() throws {
+        let folder = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? ".")
+        for appearance in Appearance.allCases {
+            let renderer = ImageRenderer(content: Icon(appearance: appearance))
+            renderer.isOpaque = appearance != .dark
+            guard let image = renderer.cgImage,
+                  let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { fatalError("could not draw \(appearance)") }
+            let file = folder.appendingPathComponent(appearance.rawValue + ".png")
+            try png.write(to: file)
+            print("wrote \(file.path) \(image.width)×\(image.height)")
         }
     }
-    // Centre the glyph's ink box in the icon.
-    let box = path.boundingBoxOfPath
-    var move = CGAffineTransform(translationX: (size - box.width) / 2 - box.minX,
-                                 y: (size - box.height) / 2 - box.minY)
-    return path.copy(using: &move)!
 }
-
-enum Variant { case light, dark, tinted }
-
-func render(_ variant: Variant, to name: String) {
-    let space = CGColorSpace(name: CGColorSpace.sRGB)!
-    let ctx = CGContext(data: nil, width: Int(size), height: Int(size), bitsPerComponent: 8,
-                        bytesPerRow: 0, space: space,
-                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
-
-    // Background: graphite at the top left, black at the bottom right.
-    switch variant {
-    case .light:
-        let bg = CGGradient(colorsSpace: space,
-                            colors: [rgb(0x2C2C2E), rgb(0x050505)] as CFArray,
-                            locations: [0, 1])!
-        ctx.drawLinearGradient(bg, start: CGPoint(x: 0, y: size), end: CGPoint(x: size, y: 0), options: [])
-    case .dark:
-        break // iOS dark icons sit on a transparent background.
-    case .tinted:
-        ctx.setFillColor(rgb(0x000000))
-        ctx.fill(CGRect(x: 0, y: 0, width: size, height: size))
-    }
-
-    // The ₹: white, fading slightly to light grey toward the bottom.
-    let mark = rupeePath()
-    ctx.saveGState()
-    ctx.addPath(mark)
-    ctx.clip()
-    let markGrad = CGGradient(colorsSpace: space,
-                              colors: [rgb(0xFFFFFF), rgb(0xC7C7CC)] as CFArray,
-                              locations: [0, 1])!
-    let box = mark.boundingBoxOfPath
-    ctx.drawLinearGradient(markGrad, start: CGPoint(x: box.midX, y: box.maxY),
-                           end: CGPoint(x: box.midX, y: box.minY), options: [])
-    ctx.restoreGState()
-
-    let image = ctx.makeImage()!
-    let rep = NSBitmapImageRep(cgImage: image)
-    let data = rep.representation(using: .png, properties: [:])!
-    let url = URL(fileURLWithPath: outDir).appendingPathComponent(name)
-    try! data.write(to: url)
-    print("wrote \(url.path)")
-}
-
-render(.light, to: "AppIcon.png")
-render(.dark, to: "AppIcon-Dark.png")
-render(.tinted, to: "AppIcon-Tinted.png")

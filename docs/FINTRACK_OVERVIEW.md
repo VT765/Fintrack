@@ -7,12 +7,12 @@
 | | |
 |---|---|
 | App | Fintrack: personal expense tracker, iPhone only |
-| Tech | Swift 6 (strict concurrency), SwiftUI, SwiftData, Swift Charts, PhotosUI, App Intents, Compression. **Zero third-party packages** |
+| Tech | Swift 6 (strict concurrency), SwiftUI, SwiftData, Swift Charts, PhotosUI, App Intents, UserNotifications, Compression. **Zero third-party packages** |
 | Minimum iOS | 18.0 (built with Xcode 27) |
 | Storage | 100% on device (SwiftData). No server, no login, no account |
 | Currency | INR only, Indian grouping (₹1,23,456.50) |
-| Theme | Dark only, portrait only |
-| Size | ~8,200 lines of Swift in 33 files |
+| Theme | Black, white and grey; colour only where it says something (Section 10). Dark only, portrait only |
+| Size | ~11,900 lines of Swift in 46 files |
 | Bundle id | `com.varunthacker.fintrack` |
 
 ---
@@ -40,12 +40,13 @@ Fintrack.xcodeproj            objectVersion 77, file-system-synchronized group (
 Fintrack/
   App/
     FintrackApp.swift          @main, uses Store.container, injects ToastCenter + AppRouter
-    RootView.swift             AppTab enum, custom tab bar, AppRouter (openKeypad), toast + splash overlays
+    RootView.swift             AppTab enum, floating tab bar, AppRouter (openKeypad, bank inbox), toast + splash overlays
   Core/                        PURE SWIFT, no SwiftUI, no SwiftData (can be tested on macOS)
     Money.swift                Paise typealias, Indian formatting, compact (K / L / Cr)
     Calculator.swift           Keypad input rules + expression evaluator
     Ledger.swift               EntryKind, ShareMode, LedgerEntry, every formula, Validation, LegacyUpgrade
     Period.swift               Today / Week / Month / Quarter / Year / All / Custom date ranges
+    BankMessage.swift          Reads Indian bank SMS and email: amount, direction, payee, bank, card digits, reference
     Import/
       SheetReader.swift        .xlsx reader (zip + raw deflate + XML) and RFC 4180 CSV parser
       ImportMapper.swift       heading row + column guessing, Indian dates / amounts, keyword categories, duplicates
@@ -55,29 +56,41 @@ Fintrack/
     DataUpgrade.swift          Store.container; one-time upgrade: groups, old "For" → shares
     Seed.swift                 First-launch accounts, Indian category pack, people groups, tag groups, bank list
     Backup.swift               Versioned JSON backup (v2; v1 still restores)
+    BankInbox.swift            Bank messages waiting for review, the log, and card digits → account (a JSON file, not SwiftData)
+    CategoryIcons.swift        SF Symbol names for categories; old emoji → symbol
   DesignSystem/
-    Theme.swift                All colours, spacing, radii, springs, fonts; ShareMode colours/titles
+    Palette.swift              Raw colour values + contrast maths. No SwiftUI, so it can be tested on its own
+    Theme.swift                What each colour means, spacing, motion, fonts, and Tone (a fill + the label that can be read on it)
+    Block.swift                The raised block, block and outline buttons, the main action, the light that passes over Save
+    Choices.swift              Kind switcher, segment switch, sliding chips, tick boxes, icon grid, square switch
+    Pages.swift                Page lists, sheets with one bottom action, square bar buttons, text fields
+    Components.swift           AmountText, cards, stat rows, badges, bars, empty states, privacy eye, toast, Lookup
+    Engraving.swift            Banknote rosettes, the hero card, the dial behind the amount
+    Coin.swift                 The ₹ coin (splash, About, app icon)
+    LogoMark.swift             Wordmark (FINT₹ACK), LogoTile
+    CategoryIcon.swift         Draws a category's icon and name
     Haptics.swift              Haptic helpers
-    Components.swift           AmountText, Card, PillChip, CategoryBadge, Toast, Lookup, etc.
-    LogoMark.swift             Wordmark (FINT₹ACK), LogoMark (₹), LogoTile
   Intents/
-    FintrackIntents.swift      AddExpenseIntent, OpenQuickAddIntent, CategoryEntity, App Shortcuts phrases
+    FintrackIntents.swift      Add Expense, Add Personal Expense (Back Tap), Open Keypad, Add from Bank Message,
+                               CategoryEntity, TagEntity, App Shortcuts phrases
   Splash/
     SplashView.swift           Animated launch screen
   Features/
-    QuickAdd/                  QuickAddModel, QuickAddScreen, QuickAddParts (keypad, meta bar, tag chips),
+    QuickAdd/                  QuickAddModel, QuickAddScreen, QuickAddParts (category row + drawer, keypad, meta bar, tag chips),
                                PeoplePickerSheet (Paid for row, people + split sheet, repayment picker)
     Tags/                      TagPickerSheet (#search, create, pin)
     History/                   HistoryScreen (+ HistoryList, SummaryCard, EntryRow, FilterSheet, CustomRangeSheet)
+    Inbox/                     BankPipeline (message → entry), BankReviewSheet (the bell and its cards)
     Dues/                      DuesScreen (+ SettleSheet with write-off, PersonDetail, AddPersonSheet)
     Insights/                  InsightsScreen (scope toggle, totals, donut, trend, tags, people, income)
-    Profile/                   ProfileScreen (+ AccountCard)
+    Profile/                   ProfileScreen (+ BalanceCard, AccountRow)
     Import/                    ImportScreen (pick file, past imports), ImportSession, ImportReviewView
     Settings/                  SettingsScreen, Accounts, Categories, GroupsSettings (people, groups, tags),
-                               ShortcutsSettings (Siri & Back Tap)
+                               ShortcutsSettings (Siri & Back Tap), BankSettings (Bank SMS & email)
   Assets.xcassets              AppIcon (light / dark / tinted), AccentColor (off-white #F2F2F2)
 Tools/
-  make_app_icon.swift          Renders the 1024×1024 app icons with CoreGraphics
+  make_app_icon.swift          Renders the three 1024×1024 app icons from the app's own Coin
+  ContrastCheck/               Checks that every label in Palette.swift can be read on what it is drawn on
   ImportTests/                 Import test harness + real .xlsx / .csv fixtures
 ```
 
@@ -86,7 +99,7 @@ Tools/
 ### Build settings worth copying
 - `SWIFT_VERSION = 6.0`, `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`, `SWIFT_APPROACHABLE_CONCURRENCY = YES`. With MainActor as the default, pure logic in `Core` is marked `nonisolated` so it can run (and be tested) anywhere.
 - Value types that conform to `Shape`, `GeometryEffect` or `Layout` must be declared `nonisolated struct …`, otherwise Swift 6 reports "conformance crosses into main actor-isolated code".
-- `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` (system launch screen is black, matches the splash).
+- `INFOPLIST_KEY_UIUserInterfaceStyle = Dark` (the system launch screen is black; the splash eases out of it).
 - Launch arguments: `-uiTesting` → in-memory store; `-skipSplash` → no splash (for UI tests).
 - Types used off the main actor (everything in `Core/Import`, the duplicate key, `XMLParser` delegates) are declared `nonisolated` so their `Equatable`/`Hashable` conformances can be used anywhere. App Intents with `@Parameter` properties must **not** be `nonisolated`.
 
@@ -101,7 +114,7 @@ All ids are `UUID` with `@Attribute(.unique)`. Enums are stored as raw `String`s
 |---|---|---|
 | id | UUID | |
 | name | String | e.g. "HDFC Bank" |
-| kindRaw | String | `cash` / `bank` / `upi` |
+| kindRaw | String | `cash` / `bank` / `upi` / `unassigned`. The last one is **No account**: one built-in holding place for entries whose account isn't known yet (a bank message without a bank). It is left out of the total balance and shown in Profile only while it holds something |
 | bankCode | String? | "HDFC", "SBI"… (from the bank list), nil for custom |
 | openingBalance | Int (paise) | can be negative; editable at any time |
 | sortOrder | Int | |
@@ -114,7 +127,7 @@ All ids are `UUID` with `@Attribute(.unique)`. Enums are stored as raw `String`s
 | id | UUID | |
 | name | String | |
 | sideRaw | String | `debit` / `credit` (separate lists) |
-| icon | String | emoji |
+| icon | String | SF Symbol name (`fork.knife`). Old data may still hold an emoji, which is switched to a symbol at launch |
 | colorHex | Int | e.g. `0xFF9F0A` |
 | parentId | UUID? | set → this is a sub-category |
 | sortOrder | Int | manual order (drag to reorder) |
@@ -215,13 +228,15 @@ The store change itself is lightweight (only new optional fields and new models)
 ### Small settings (UserDefaults / @AppStorage)
 | Key | Meaning |
 |---|---|
-| `privacyMode` | Bool: mask every amount as `₹•••` |
+| `privacyMode` | Bool: hide what I have and what I earn (account balances, total balance, opening balances, income) as `₹•••`. Spending and dues stay visible (Section 6) |
 | `profileName` | String |
 | `profilePhoto` | Data: JPEG, shrunk to a 300×300 thumbnail |
 | `lastAccountId` | default account for the next entry (also used by Siri and import) |
 | `lastDebitCategoryId` / `lastCreditCategoryId` | last-used category per side |
 | `activeTagIds` | pinned tags, added to every new entry (comma-separated ids) |
 | `importBatchNames` | batch id → file name, for the "Past imports" list |
+| `bankAutoLog` / `bankNotify` | bank messages: save on their own when safe / show a "Review in Fintrack" notification |
+| `bankDigitsAccount` | last digits of a card or account → the account I confirmed for them |
 
 ### Plain value types used by the Ledger (`Core/Ledger.swift`)
 ```swift
@@ -275,28 +290,28 @@ Notes:
 ### 4.1 The Quick Add save flow (step by step)
 
 1. **Amount**: the user types on the keypad. `Calculator.paise` gives the live result in paise.
-2. **Kind**: Debit / Credit / Transfer (a sliding segmented control).
-3. **Category** (debit, credit-income): tap a tile. Tap the selected tile again, or long-press it, to open its sub-categories. The stored `categoryId` is the sub-category id if one was picked.
-4. **Transfer** replaces the category rail with a From → To picker (with a swap button).
-5. **Date | Account | Note** bar: one full-width, centred bar split in three (calendar-clock, account-type icon, pencil / note icons). The date can be today, yesterday or any past date (no future dates).
-6. **Tags**: the `#` button left of the amount opens the tag picker (search, create `#name` in a group, pin). Chosen tags show as chips under the amount; pinned tags show a pin and are already applied.
-7. **Paid for** (debit only): a row of chips — **Me**, up to 3 recent people, then **Split** and **More** pinned on the right.
+2. **Kind**: Debit / Credit / Transfer, an expanding switch: the chosen kind opens up with its name, the other two rest as arrows. Tap one, or slide a finger across.
+3. **Category** (debit, credit-income): four tiles and **More**, which opens every category in a drawer. The chosen category is always one of the four. Tap the selected tile again, or hold it, to open its sub-categories. The stored `categoryId` is the sub-category id if one was picked.
+4. **Transfer** replaces the category row with a From → To picker (with a swap button).
+5. **Date | Account | Note | Tags** bar: one full-width bar in four parts. An icon lights up once something is set; when room runs out, only the longest part is shortened. The date can be today, yesterday or any past date (no future dates).
+6. **Tags** opens the tag picker (search, create `#name` in a group, pin). Chosen tags show as chips under the amount; pinned tags show a pin and are already applied.
+7. **Paid for** (debit only): a row of chips — **Me**, up to 3 recent people, then **Split**, **More** and the calculator button pinned on the right.
    - Tapping a person picks them with their default mode (person setting → group default). The chip shows the mode icon and name ("Mom · My treat", "Rahul · Pays back"). **Tapping the selected person again flips the mode** for this entry.
    - **More** opens the people sheet: people by group, with "Usually pays you back" / "Usually your treat" under each group, and "Add someone" with a group menu.
-   - **Split** opens the split sheet: pick people, **Equal** or **Custom**, an **Include my share** toggle, and a live preview where each person has a Pays back / My treat switch. In Custom, my share = total − others (must be ≥ 0). Done is disabled until the split is valid.
+   - **Split** opens the split sheet: pick people, **Equal** or **Custom**, and see everyone's share in their own row, with a small Pays back / My treat key. **You** is a row like the others: untick it when you had no share. In Custom, my share = total − others (must be ≥ 0). The button at the bottom ("Split between 3") works once the split is valid.
 8. **Credit**: **Income** (uses a credit category) or **Received back** (picker of people by group; sets `creditType = repayment` + `personId`).
-9. **Save button** shows what will happen: `For Me`, `Rahul pays back`, `Treat · Mom`, `Split 4`, `Income`, `Received`, `Transfer`. Its colour follows the share mode.
+9. **Save button** shows what will happen: `For Me`, `Rahul pays back`, `Treat · Mom`, `Split 4`, `Income`, `Received`, `Transfer`. It lies flat, only an outline, until there is an amount; then it stands up as a white block.
 10. On Save:
     1. `QuickAddModel.ledgerEntry()` builds a `LedgerEntry` with its shares (`Ledger.equalSplit` or custom amounts) and tags.
     2. `Validation.validate(...)` runs. On error: error haptic, the keypad shakes, and a toast shows the message. Nothing is saved.
     3. The `Entry` (+ `Share` rows) is inserted; `usageCount` goes up on the category and its parent; the context is saved.
     4. The last-used account and categories are written to UserDefaults.
-    5. Success haptic, the amount "flies" toward History, and a toast "Saved ₹280 · Undo" appears for 4 seconds.
+    5. Success haptic, and the number itself lifts, flies down and lands in the History tab. As it lands, a toast "Saved ₹280 · Undo" appears for 4 seconds. It lies over the lowest keys, so it leaves at once when the user types on.
     6. The form resets: **amount and note clear, date → today, Paid for → Me, split cleared, tags → the pinned tags.** Category and account **stay** last-used.
 11. **Undo** on that toast deletes the just-created entry.
 
 ### 4.2 Edit
-Tapping a History row opens the same Quick Add screen in **edit mode** (`QuickAddModel(editing:)`), pre-filled from the entry, including tags and each share's mode (a split is detected as Custom if its shares differ from an equal split). "Update" overwrites the same entry and replaces its shares. A trash button in edit mode soft-deletes it. Write-offs are not editable (delete and settle again instead).
+Tapping a History row opens the same Quick Add screen in **edit mode** (`QuickAddModel(editing:)`), pre-filled from the entry, including tags and each share's mode (a split is detected as Custom if its shares differ from an equal split). "Update" overwrites the same entry and replaces its shares. A trash button (red outline) in edit mode soft-deletes it. Write-offs are not editable (delete and settle again instead).
 
 ### 4.3 Delete + Undo
 Swipe left in History (or trash in edit mode) → `deletedAt = now`, warning haptic, toast "Entry deleted · Undo". Undo sets `deletedAt` back to nil. Because every formula ignores deleted entries, all balances, totals and dues update immediately.
@@ -315,7 +330,7 @@ Swipe left in History (or trash in edit mode) → `deletedAt = now`, warning hap
 | transfer has no category, credit type or shares | Transfers can't have a category |
 | write-off: has a person, one share equal to the amount, either [me · mine] or [that person · treat] | Pick a person / Shares must add up to the total |
 
-The same check runs for Siri entries, settle up, every imported row and (through `DataUpgrade`) restored data.
+The same check runs for Siri and Back Tap entries, bank messages, settle up, every imported row and (through `DataUpgrade`) restored data.
 
 ---
 
@@ -356,17 +371,27 @@ Today, Week, Month, Quarter (calendar quarter: Jan–Mar, Apr–Jun…), Year, A
 - Negative uses a real minus sign: `−₹50.05`.
 - Sign styles: `.none`, `.always` (`+₹300` for credits), `.negative` (`−₹280` for debits).
 - `Money.compact` for charts: `₹950`, `₹45.3K`, `₹1.2L`, `₹3Cr`.
-- Privacy mode: every amount goes through `AmountText`, which shows `₹•••` when `privacyMode` is on. There is a single place to change it.
+- **Privacy mode hides what I have and what I earn, not what I spend.** An amount is marked at its call site (`AmountText(…, isPrivate: true)`); a private one shows `₹•••` while `privacyMode` is on, and VoiceOver says "Hidden amount". Nothing else changes.
+
+| Hidden | Stays visible |
+|---|---|
+| Total balance, every account's balance, opening balances | My spending, For others, day totals, every expense in History |
+| Income: "Money in" totals, income rows in History, a tag's money in, the Income card in Insights | Dues: what others owe me and what I owe, and money received back |
+| A bank message about money coming in (amount and text), income rows in an import | Bank messages about money going out |
+
+In Insights the Income card also drops its bar, its colour and the words "Saved" / "Spent more than came in": with money out visible, each of them would give the income away.
 
 ---
 
 ## 7. Calculator keypad (`Core/Calculator.swift`)
 
-Layout: the number pad is a 4×4 grid `7 8 9 ⌫ / 4 5 6 00 / 1 2 3 . / 0 (wide) + Save (wide)`. The operators **`÷ × − + %` and AC** live behind a **calculator button** (right of the amount). Turning it on slides a row of operator pills in above the pad; turning it off hides them, so the everyday pad stays simple. Holding ⌫ clears everything.
+Layout: `7 8 9 ⌫ / 4 5 6 / 1 2 3 / 0 (two wide) .`, with a tall **Save** that fills the right column from the second row down. The operators **`÷ × − + %` and AC** live behind a **calculator button** at the end of the Paid for row. Turning it on slides a row of operators in above the pad; turning it off (or saving) hides them, so the everyday pad stays simple. Holding ⌫ clears everything.
+
+The page always fits the screen without scrolling. Where it can't be full size (a small iPhone, or the operator row open), the gaps close first, then the edges, then the keys get lower.
 
 **Input rules**
 - Max 2 decimal places per number; max 9 integer digits.
-- A leading `0` is replaced by the next digit (`05` → `5`); `00` does nothing on an empty number or on `0`.
+- A leading `0` is replaced by the next digit (`05` → `5`); `00` (no key for it now, still understood) does nothing on an empty number or on `0`.
 - `.` on an empty number becomes `0.`; only one dot per number.
 - Pressing an operator right after another one **replaces** it (`12+−` → `12−`); an operator cannot start the expression.
 - A trailing dot is dropped before an operator or `%`.
@@ -385,29 +410,29 @@ Layout: the number pad is a 4×4 grid `7 8 9 ⌫ / 4 5 6 00 / 1 2 3 . / 0 (wide)
 
 **Accounts:** Cash (cash), HDFC Bank (bank, code HDFC), UPI Wallet (upi), all with opening balance ₹0.
 
-**Debit categories** (emoji · name · colour · sub-categories):
+**Debit categories** (SF Symbol · name · colour · sub-categories). The colours are only drawn in the Insights charts:
 | | Category | Colour | Sub-categories |
 |---|---|---|---|
-| 🍔 | Food & Dining | #FF9F0A | Restaurant, Food Delivery, Cafe & Snacks, Chai/Tea |
-| 🛒 | Groceries | #30D158 | Kirana, Vegetables & Fruits, Dairy, Online Grocery |
-| 🚕 | Travel | #0A84FF | Cab & Auto, Metro & Bus, Train, Flight, Hotel |
-| 🏍️ | Vehicle | #5E5CE6 | Fuel, Service & Repair, Parking & Toll, Insurance, Wash |
-| 🛍️ | Shopping | #FF375F | Clothes, Electronics, Online Shopping, Footwear |
-| 💊 | Health | #FF453A | Medicine, Doctor, Lab Tests, Gym & Fitness |
-| 💇 | Personal Care | #F2B880 | Salon, Grooming, Cosmetics |
-| 🎬 | Entertainment | #BF5AF2 | Movies, Events, Games, Outings |
-| 📺 | Subscriptions | #64D2FF | OTT, Music, Cloud & Apps |
-| 💡 | Bills & Utilities | #FFD60A | Electricity, Mobile Recharge, Internet, Gas, Water |
-| 🏠 | Home | #AC8E68 | Rent, Maintenance, Furniture, House Help |
-| 📚 | Education | #32ADE6 | Fees, Books, Courses |
-| 🏦 | EMI & Loans | #8E8E93 | Home Loan, Car Loan, Credit Card Bill |
-| 📈 | Investments | #34C759 | SIP, Stocks, FD/RD, Gold |
-| 🎁 | Gifts & Donations | #FF6482 | Gifts, Donation, Puja |
-| 💼 | Work | #0A84FF | Office Supplies, Client Meeting |
-| 🧾 | Fees & Charges | #98989D | Bank Charges, Late Fee, Tax |
-| ✨ | Other | #F2E8D5 | – |
+| `fork.knife` | Food & Dining | #FF9F0A | Restaurant, Food Delivery, Cafe & Snacks, Chai/Tea |
+| `cart` | Groceries | #30D158 | Kirana, Vegetables & Fruits, Dairy, Online Grocery |
+| `car` | Travel | #0A84FF | Cab & Auto, Metro & Bus, Train, Flight, Hotel |
+| `motorcycle` | Vehicle | #5E5CE6 | Fuel, Service & Repair, Parking & Toll, Insurance, Wash |
+| `bag` | Shopping | #FF375F | Clothes, Electronics, Online Shopping, Footwear |
+| `cross.case` | Health | #FF453A | Medicine, Doctor, Lab Tests, Gym & Fitness |
+| `scissors` | Personal Care | #F2B880 | Salon, Grooming, Cosmetics |
+| `film` | Entertainment | #BF5AF2 | Movies, Events, Games, Outings |
+| `play.rectangle` | Subscriptions | #64D2FF | OTT, Music, Cloud & Apps |
+| `lightbulb` | Bills & Utilities | #FFD60A | Electricity, Mobile Recharge, Internet, Gas, Water |
+| `house` | Home | #AC8E68 | Rent, Maintenance, Furniture, House Help |
+| `graduationcap` | Education | #32ADE6 | Fees, Books, Courses |
+| `building.columns` | EMI & Loans | #8E8E93 | Home Loan, Car Loan, Credit Card Bill |
+| `chart.line.uptrend.xyaxis` | Investments | #34C759 | SIP, Stocks, FD/RD, Gold |
+| `gift` | Gifts & Donations | #FF6482 | Gifts, Donation, Puja |
+| `briefcase` | Work | #0A84FF | Office Supplies, Client Meeting |
+| `doc.text` | Fees & Charges | #98989D | Bank Charges, Late Fee, Tax |
+| `sparkles` | Other | #F2E8D5 | – |
 
-**Credit categories:** 💰 Salary · 💻 Freelance · 🏢 Business · 🏘️ Rent Income · 📈 Interest & Dividends · ↩️ Refund & Cashback · 🎁 Gift · 💵 Cash In · ✨ Other Income.
+**Credit categories:** Salary (`banknote`) · Freelance (`laptopcomputer`) · Business (`building.2`) · Rent Income (`key`) · Interest & Dividends (`chart.line.uptrend.xyaxis`) · Refund & Cashback (`arrow.uturn.backward`) · Gift (`gift`) · Cash In (`indianrupeesign`) · Other Income (`sparkles`).
 
 **People groups:** Company (briefcase, pays back, companies) · Friends (pays back) · Family (house, my treat).
 **Tag groups:** Trips (airplane) · Events (party popper) · Projects (folder). No tags are pre-made.
@@ -427,111 +452,149 @@ Layout: the number pad is a 4×4 grid `7 8 9 ⌫ / 4 5 6 00 / 1 2 3 . / 0 (wide)
 
 ## 10. Theme & design system
 
-### Colours (`DesignSystem/Theme.swift`)
+### Four rules hold the look together
+1. **Black, white and grey. Colour only ever says something:** red removes or warns, blue edits, green is money coming in, orange needs attention. The one exception is the charts in Insights, where a category keeps a colour of its own so it can be found again between the ring and the list.
+2. **Boxes are square.** Only people (avatars), rings, dots and coins are round. A company's avatar is square.
+3. **Something raised is chosen or can be pressed.** A raised block is **white** for the chosen option and for a page's one main action, and **black** for number keys and small actions in a row (Settle, Pay). Everything else is flat with a hairline edge.
+4. **Page titles and big amounts are serif**, titles in lower case. Small labels are spaced capitals. The rest is SF Pro.
+
+The raised blocks, the lower-case serif titles and the spaced capitals take after CRED's NeoPOP design language. Only the ideas were taken: no logo, artwork or font comes from there.
+
+### Colours (`Palette.swift` has the numbers, `Theme.swift` their meaning)
 | Token | Value | Use |
 |---|---|---|
-| background | #000000 | every screen |
-| surface | #141416 | cards, keys, chips |
-| elevated | #232326 | chips, inputs |
-| raised | #2E2E32 | toast |
-| separator | white 8% | borders, dividers |
-| textPrimary / Secondary / Tertiary | white / #8E8E93 / #5C5C61 | |
-| **accent** (brand, off-white) | #F2F2F2 | accent, Save for Me, selected chips, tint |
-| **accentDeep** (brand, grey) | #8E8E93 | darker brand grey |
-| coin | white | highlights |
-| brandGradient | white → #A1A1A6 (top-leading → bottom-trailing) | total-balance card, charts, empty states |
-| blue (grey) | #A1A1A6 | transfer, company |
-| lilac (light grey) | #C7C7CC | person (family) |
-| orange (mid grey) | #8E8E93 | lent, split, "you owe" |
-| green (sage) | #6DB892 | credit, income, "you'll receive" |
-| red (brick) | #D9685B | delete, errors, negative balance |
+| background | #0D0D0D | every screen |
+| surface | #161616 | cards, sheets, flat boxes |
+| elevated | #212121 | icon tiles, small labels |
+| raised | #2B2B2B | toast |
+| separator / outline | white 11% / white 22% | hairlines between rows / the edge of a flat box that can be tapped |
+| textPrimary / Secondary / Tertiary | #FAFAFA / #B4B4B4 / #8F8F8F | text on any of the three grounds |
+| ink | #0D0D0D | text on white and on the bright colours |
+| **danger** (red) | #F2604D | delete, archive, errors |
+| **edit** (blue) | #7AA2FF | the way into changing something that is saved |
+| **credit** (green) | #06C270 | money coming in, what others owe me |
+| **attention** (orange) | #FF8744 | what I owe, a balance below zero, a possible duplicate, the bell's badge |
+| Swipe.remove / edit / plain | #C93A28 / #2F5FD0 / #6E6E6E | swipe buttons: deeper, because iOS writes their labels in white |
 
-**Palette direction (temporary):** black, white and grey with minimal colour, while the final theme is decided. Only two colours carry meaning: sage green for money coming in and brick red for errors, deletes and negative balances. The token names (`blue`, `lilac`, `orange`) are kept so the final theme can be dropped in by changing `Theme.swift` alone. **Category colours** are user data and are often bright, so they are drawn through `Theme.category(hex)`, which mixes 78% toward grey (a faint hint of the hue stays, so chart segments can still be told apart). The stored hex values stay unchanged.
+**A label can never match what is behind it.** Everything filled takes a `Tone`: a colour, the label colour that can be read on it, and the two shades its sides take when it is a block. `Tools/ContrastCheck` tests the real palette: text at least 4.5:1 on every ground, on every tone, and for any colour a user might give a category.
 
-**Share-mode colours** (`Theme.color(for: ShareMode)`): Mine = white · Pays back = light grey · My treat = mid grey. The icon and words ("Pays back", "My treat") always go with the colour, so nothing relies on colour alone.
-**Kind colours:** Debit = white · Credit = sage · Transfer = grey · Write-off = secondary grey.
+**Category colours** are user data. They are stored as picked and drawn only in the Insights charts, brightened so they can be read. Four default colours that look alike (Investments next to Groceries, for example) are drawn in a neighbouring hue. Everywhere else categories are grey icons.
 
 ### Shape, type, motion
-- Spacing 4 / 8 / 12 / 16 / 24 / 32. Corner radii 14 / 20 / 28 (continuous corners).
-- Amounts use **SF Pro Rounded** with monospaced digits; everything else uses SF Pro.
-- Springs: `spring` (response 0.35, damping 0.8), `snappy` (0.25, 0.85), `bouncy` (0.45, 0.6).
-- Micro-animations: numeric digit rolling, matched-geometry sliding for the kind and For selectors, chips that scale when selected, keys that shrink and brighten when pressed, the keypad shaking on a validation error, the amount flying to History on save, and bouncing toasts.
+- Spacing 4 / 8 / 12 / 16 / 24 / 32. No corner radii. A block stands out 3 pt to the right and downwards; pressed, it goes down onto the page.
+- Amounts in rows use SF Pro; the one big amount of a screen uses the bold system serif. Text follows the user's text size: words in boxes of a fixed size stop growing when the box is full, and in rows at the accessibility sizes the amount moves under the words.
+- Curves: `spring` (response 0.35, damping 0.8), `snappy` (0.25, 0.85), `bouncy` (0.45, 0.6), `glide` (0.32 s, for the chosen block moving along its track), `grow` (0.75 s, bars and rings), `press` (0.06 s down) and `release` (a small spring back up).
+
+| Motion | Where |
+|---|---|
+| The white block slides to the chosen option, and the words turn black exactly where it passes | kind switch, segment switches, period chips |
+| The arrow of a kind moves the way the money goes: Debit flies out to the upper right, Credit drops in from there, Transfer turns half way round | kind switch |
+| Digits roll; the dial behind the amount turns one tick per key and sends a ring outwards on save | Add |
+| Save stands up when there is an amount, and a light passes over it once | Add |
+| The saved number flies into the History tab, and the tab nods | Add |
+| Rosettes, like on banknotes, draw themselves in one line | splash, balance card, dues cards, empty states |
+| Bars and rings grow from zero | Insights, History |
+| Cards arrive one after another the first time | History, Dues, Insights, Profile |
+| The keypad shakes on an error; keys and blocks go down under the finger | Add, every block |
+
+With **Reduce Motion** on, everything that would travel fades instead, and nothing shakes, flies or draws itself.
+
+**Lessons learned with SwiftUI animation:** `KeyframeAnimator(repeating: false)` never plays, use the `trigger:` form · the colour of a `Canvas` does not animate, a `Shape`'s does · `.animation(_:value:)` on a container also catches position changes coming from outside, so two animations drift apart; `.geometryGroup()` around the inner part keeps them together · with nothing on the page reading the typed amount except the number and the keypad, a key press redraws only those two.
 
 ### Haptics (`DesignSystem/Haptics.swift`)
 | Event | Haptic |
 |---|---|
 | keypad key | light impact |
 | chip / tab / selector change | selection |
-| save, settle, restore | success |
+| save, settle, restore, import | success |
 | delete, undo of a save | warning |
 | validation error | error |
 | splash coin landing | soft impact |
 
-### Shared components (`DesignSystem/Components.swift`)
-`AmountText` (privacy-aware amount), `Card`, `PillChip`, `PressableStyle`, `CategoryBadge`, `SectionHeader`, `EmptyState` (pulsing icon), `PrivacyToggle` (eye button), `ToastCenter` + `ToastView` (one global toast with an optional Undo action, auto-hides after 4 s), `Lookup` (id → model dictionaries plus row titles and tags), `Date.dayTitle` (Today / Yesterday / "Mon, 18 Dec" / "18 Dec 2025").
+### Shared components (`DesignSystem/`)
+| File | What is in it |
+|---|---|
+| Block | `Block`, `BlockStyle` (a button that goes down when pressed), `MainButton` (the wide white action with a long arrow), `OutlineStyle`, `Shimmer` |
+| Choices | `KindSwitcher`, `SegmentSwitch`, `ChipSlider` (one of these), `Chip` (on or off by itself), `PickRow`, `BoxStepper`, `TickBox`, `IconGrid`, `BoxSwitchStyle`, `BlockReveal` (the text change under the moving block) |
+| Pages | `PageList`, `SheetPage` (serif title, close button, one main action at the bottom where a thumb reaches it), `SheetForm`, `FieldBox`, `BarButton`, `ReorderButton`, `OpeningRow`, `Footnote` |
+| Components | `AmountText` (privacy-aware amount), `Card`, `StatRow`, `SplitBar`, `RankBar`, `CategoryBadge`, `SymbolBadge`, `RowIcon`, `SectionHeader`, `EmptyState`, `PrivacyToggle` (the eye), `ToastCenter` + `ToastView` (one global toast with an optional Undo, gone after 4 s), `Lookup` (id → model dictionaries plus row titles and tags), `Date.dayTitle` (Today / Yesterday / "Mon, 18 Dec" / "18 Dec 2025") |
+| Engraving, Coin, LogoMark | `Rosette`, `Engraving`, `HeroCard`, `AmountDial`, `Coin`, `Wordmark`, `LogoTile` |
 
 ---
 
 ## 11. Screens (UI in detail)
 
-**Custom tab bar:** **History · Dues · Add · Insights · Profile**. **Add** sits in the middle as a larger, raised **white** circle with a black `+`; it is the screen shown at launch. Settings opens from Profile.
+**Floating tab bar:** **History · Dues · Add · Insights · Profile**. **Add** sits in the middle as a white block with a black `+`; it is the screen shown at launch. A short white bar marks the chosen tab and slides between tabs. Settings opens from Profile.
+
+**Sheets** all work the same way: a serif title, an × to close, and one white button at the bottom that says what it will do ("Split between 3", "Add all 3", "Show entries").
 
 ### 11.1 Add (Quick Add): top to bottom
-1. **Top bar:** "Today ₹X" chip (today's My spending) + privacy eye toggle. In edit mode: close (×), "Edit entry", a trash button.
-2. **Kind switcher:** Debit / Credit / Transfer, a capsule with a sliding pill.
-3. **Amount row:** `#` tag button on the left, a large `₹` + amount in the centre (66 pt rounded; grey "0" when empty), the calculator button on the right. Under it, one 26 pt line with the tag chips and the expression or the note.
-4. **Category rail:** horizontally scrolling tiles (emoji + name). Selected = border, stronger tint, slightly larger; a small dot means it has sub-categories. Order: pinned → most used → manual order. **Transfer:** From and To cards with a swap button. **Credit · Received back:** the rail is dimmed.
-5. **Date | Account | Note** bar (full width, centred).
-6. **Paid for row** (debit) or **Income / Received back** chips (credit).
-7. **Keypad** (Section 7). Save shows two lines ("Save" + "For Me" / "Rahul pays back" / "Split 4"), dims when the amount is 0, and its colour follows the share mode.
+1. **Top bar:** "TODAY ₹X" (today's My spending) and the **bell** with the number of bank messages to review. In edit mode: close (×), "edit entry", a trash button in red.
+2. **Kind switcher:** Debit / Credit / Transfer. The chosen one opens up as a white block with its name; the others are arrows.
+3. **Amount:** a large serif number, exactly centred, with a smaller ₹ (grey "0" when empty) on a dial like the one on a safe. Under it, one line with the tag chips and the expression or the note.
+4. **Categories:** four grey tiles (icon + name) and **More**. The chosen one stands up in white; a small square means it has sub-categories. Order: pinned → most used → manual order. **Transfer:** From and To with a swap button. **Credit · Received back:** the row is dimmed.
+5. **Date | Account | Note | Tags** bar.
+6. **Paid for row** (debit) or **Income / Received back** (credit), with the calculator button at its end.
+7. **Keypad** (Section 7). Save shows two lines ("Save" + "For Me" / "Rahul pays back" / "Split 4"). It is an outline while the amount is 0 and a white block as soon as there is one.
 
 ### 11.2 History
-- Large title, search bar (notes, categories, people and `#tags`), filter button (filled white when filters are active).
+- Serif title, a **search** button (notes, categories, people, accounts and `#tags`) and a **filter** button, white while filters are on. A "Filtered · Clear" line says that a filter is hiding entries.
 - Period chips: Today / Week / **Month** (default) / Year / All / Custom.
-- **Summary card:** My spending · For others · Money in.
+- **Summary card:** My spending in large, a bar comparing it with For others, then For others and Money in.
 - Day sections with that day's My spending on the right.
-- **Row:** a category badge; title (category / "Transfer" / "Received back" / "Closed · Rahul"); a tag ("For Mom", "Rahul · pays back", "Split 4", "Cash → HDFC Bank") + `#tags` · note or account; amount on the right; underneath, "Your share ₹500" when the entry is only partly mine, otherwise "account · time". A write-off reads "Counted as my spending" or "Counted as spent on them".
-- Tap = edit · swipe left = delete (with Undo) · swipe right = edit.
-- **Filter sheet:** Type, **Paid for** (Only me / Paid for others / Pays me back / My treats), Account, Category, Person, **Tag**. Reset / Done.
+- **Row:** a category tile; title (category / "Transfer" / "Received back" / "Closed · Rahul"); a small label ("For Mom", "Rahul · pays back", "Split 4", "Cash → HDFC Bank") + `#tags` · note or account; amount on the right (green when money comes in); underneath, "Your share ₹500" when the entry is only partly mine, otherwise "account · time". A write-off reads "Counted as my spending" or "Counted as spent on them".
+- Tap = edit · swipe left = delete (red, with Undo) · swipe right = edit (blue).
+- **Filter sheet:** Type, **Paid for** (Only me / Paid for others / Pays me back / My treats), **Tag**, Account, Category, Person. Reset, and "Show entries".
 - Reused as account history (from Profile), person history (from Dues) and **tag history** (from Insights) by passing a fixed id.
 
 ### 11.3 Dues
-- Two cards: **You'll get back** (sage) and **You owe**.
+- Two dark cards with a rosette: **You'll get back** (green) and **You owe** (orange).
 - One section per **people group** (Company, Friends, Family, custom) with the group's pending total in the header.
-- Each person: what they owe / I owe / "Settled up", and what I've paid for them in total; tap opens **Person detail** (their history + "Record payment" or "Pay back"). **Settle** is its own button on the row.
+- Each person: what they owe me (green), what I owe them (orange), or "Settled · paid for ₹X" with what I've paid for them in total; tap opens **Person detail** (their history + "Record payment" or "Pay back"). **Settle** (or **Pay**) is its own small key on the row. Swipe left hides a person; their entries stay, and Settings brings them back.
 - **Settle sheet:** "Received" amount (defaults to the full pending amount, editable) + account chips. If less than pending is received, choose what happens to the rest: **Keep pending**, **My spending** or **Spent on them**. Save creates the repayment credit and, if needed, a write-off entry, both validated, with an Undo toast. When I owe them, it creates a pay-back debit instead.
 - "+" adds a person into a group.
 
 ### 11.4 Insights
-- Period chips: Week / **Month** / Quarter / Year / Custom, and a **My spending | All money out** toggle.
-- **Money out card:** the total, with three tiles — **My spending**, **Spent on others**, **To get back** — and a three-part bar. A footnote explains that only My spending is your own cost.
-- **Where it went:** a donut of the chosen scope by parent category (write-offs show as "Written off"); tap a slice to see its amount; the top 6 below.
-- **Monthly trend:** the last 6 months of the chosen scope as bars with an average line.
-- **By tag:** each tag's total and my share ("₹2,000 · mine ₹500"), income if any; tap a tag to see its entries.
+- Period chips: Week / **Month** / Quarter / Year / Custom, and a **My spending | All money out** switch.
+- **Money out card:** the total, a three-part bar and what its parts are: **My spending** (white), **My treats** (grey), **To get back** (green). A line explains that only My spending is your own cost.
+- **Where my money went:** a ring of the chosen scope by parent category (write-offs show as "Written off", the smallest parts as one "Other") and a ranked list with a bar each. Touching either one picks the same category in both and shows its amount and percentage in the middle; "Show all 9 categories" opens the rest.
+- **Last six months:** bars of the chosen scope with a dashed average line. This month is lit; tap another to read it.
+- **By tag:** each tag's total and my share ("₹2,000 · My share ₹500"), income if any; tap a tag to see its entries.
 - **Paid for others:** each person or company, what I paid and what is still owed.
-- **Income vs money out** with "Saved ₹X" or "Overspent ₹X".
+- **Income:** "Saved ₹X" or "Spent more than came in ₹X", with a bar of how much of the income went out.
 
 ### 11.5 Profile
-- Avatar (PhotosPicker; initials on a brand gradient if there is no photo) + name (tap to edit).
-- **Total balance** card, the sum of all active account balances, "Across N accounts".
-- Account cards → tap = that account's history. "Manage accounts" link; gear → Settings.
+- Round avatar (PhotosPicker; initials if there is no photo) + name (tap to edit; a small blue pencil marks it).
+- **Total balance:** a raised white card with a rosette, the sum of all active account balances, "Across N accounts", and the **eye** that turns privacy mode on and off.
+- Account rows → tap = that account's history. "Manage accounts"; gear → Settings.
 
 ### 11.6 Settings
 - **Data:** Accounts · Categories · **People & groups** · **Tags** · **Import spreadsheet**.
-  - **People & groups:** people listed by group; edit a person's name, group and "Usually: Group default / Pays me back / My treat"; **Edit groups** to add, rename, reorder or archive groups, pick an SF Symbol, and set "They usually pay me back" and "These are companies".
+  - **People & groups:** people listed by group; edit a person's name, group and "When I pay for them: Group default / Pays back / My treat"; **Edit groups** to add, rename, reorder or archive groups, pick an SF Symbol, and set "They usually pay me back" and "These are companies".
   - **Tags:** tag groups with their tags; add a tag, pin it (applied to every new entry until unpinned), archive it; add or edit a group (name + icon).
-- **Quick entry:** **Siri & Back Tap** (Section 11.7).
-- **Privacy mode** toggle.
+  - **Categories:** a list that opens in line to show sub-categories; swipe right to pin, swipe left to archive, a button to reorder.
+- **Quick entry:** **Siri & Back Tap** (Section 11.7) · **Bank SMS & email** (Section 11.8).
+- **Privacy mode** switch, with a line on what it hides (Section 6).
 - **Backup:** Export / Restore (Section 9).
-- **About:** ₹ logo tile, the FINT₹ACK wordmark, version, "Offline · No ads".
+- **About:** the coin, the FINT₹ACK wordmark, version, "Offline · No ads".
 
 ### 11.7 Siri, Shortcuts and Back Tap (`Intents/FintrackIntents.swift`)
 - **AddExpenseIntent** ("Add Expense"): asks "How much?", optional category (a `CategoryEntity`, debit categories, most used first) and note. It saves a debit for me with the last-used account and category, adds the pinned tags, validates, and answers "Saved ₹X for Food". Runs without opening the app.
+- **AddPersonalExpenseIntent** ("Add Personal Expense"), made for Back Tap: asks Amount → Category → Tag → Note one by one and saves a debit for me with the last-used account, without opening the app.
 - **OpenQuickAddIntent** ("Open Fintrack Keypad"): opens the app on the Add tab (`AppRouter.openKeypad()`).
-- **App Shortcuts phrases** (work with no setup): "Add expense in Fintrack", "Add an expense to Fintrack", "Log spending in Fintrack", "Add *Food* expense in Fintrack", "Open Fintrack keypad", "Quick add in Fintrack". Both actions also appear in the Shortcuts app under Fintrack.
-- **Settings → Siri & Back Tap** is one page: the Siri phrases; Back Tap in two numbered steps (make a shortcut with "Open Fintrack Keypad", then Settings → Accessibility → Touch → Back Tap → Double Tap) with **Open Shortcuts** and **Open Settings** buttons; and **Try it now**. iOS does not let apps switch Back Tap on themselves, so the page guides the user through it.
+- **ReviewBankMessageIntent** ("Add from Bank Message"): Section 11.8.
+- **App Shortcuts phrases** (work with no setup): "Add expense in Fintrack", "Add an expense to Fintrack", "Log spending in Fintrack", "Add *Food* expense in Fintrack", "Add personal expense in Fintrack", "Open Fintrack keypad", "Quick add in Fintrack", "Add from bank message in Fintrack". All four actions also appear in the Shortcuts app under Fintrack.
+- **Settings → Siri & Back Tap** is one page: the Siri phrases; Back Tap in two numbered steps (tap "Add Personal Expense" in Shortcuts, then Settings → Accessibility → Touch → Back Tap → Double Tap) with **Fintrack in Shortcuts** and **Open Settings** buttons; and **Try it now**. iOS does not let apps switch Back Tap on themselves, so the page guides the user through it.
 
-### 11.8 Spreadsheet import (`Core/Import`, `Features/Import`)
+### 11.8 Bank SMS and email (`Core/BankMessage`, `Data/BankInbox`, `Features/Inbox`)
+1. **How a message arrives:** iOS doesn't let apps read messages, so Shortcuts automations (one for messages containing "Rs.", one for "INR", and one per bank for email) hand the text to "Add from Bank Message". A message can also be pasted from the review sheet. Nothing leaves the phone.
+2. **Reading:** amount (not a balance or limit), debit or credit by whichever word comes first, who was paid or who paid, the bank, the last digits of the card or account, and the reference. OTPs, payment requests, reminders, balance alerts, failed payments and offers are ignored, with the reason in the log. The same reference (or text) is never taken twice.
+3. **Guessing:** the account from the digits I confirmed before, else the bank's name, else my only bank account; otherwise "No account". The category from what the same payee was filed under before, else keywords (Section 11.9), else the last one used. An entry with the same day, amount and type marks it as a possible duplicate.
+4. **Then:** with **auto-log** on, a payment whose account is known and that isn't a possible duplicate goes straight to History. Everything else waits under the **bell** on Add, with a "Review in Fintrack" notification.
+5. **Review sheet:** a card per message with the amount, the payee, menus for category and account, and the message itself. **Dismiss**, **Edit** (the Add screen, filled in) or **Add**; **Add all** at the bottom leaves possible duplicates for a closer look. Every action can be undone. Adding one teaches Fintrack which account its card belongs to.
+6. **Settings → Bank SMS & email:** auto-log and notification switches, the setup steps, a message tester, the remembered cards, and a log of every message with what happened to it.
+
+### 11.9 Spreadsheet import (`Core/Import`, `Features/Import`)
 1. **Settings → Import spreadsheet → Choose a file** (.xlsx or .csv / .tsv). Old .xls and Numbers files get a clear "export as .xlsx or CSV" message.
 2. **Reading:** `.xlsx` is read with a small built-in zip reader (stored + raw deflate via Apple's Compression) and `XMLParser`: workbook, sheet relations, shared strings, inline strings, and the styles table to recognise date cells (built-in formats 14–22, 27–36, 45–47, 50–58 or custom codes with d / m / y), converting Excel serial dates. CSV follows RFC 4180 (quotes, doubled quotes, line breaks inside quotes, BOM) and detects comma, semicolon, tab or pipe.
 3. **Guessing:** the first of the top 15 rows with two or more known headings is the heading row (so bank preambles like "HDFC BANK Ltd." are skipped). Each heading is matched to Date, Amount, Money out (debit), Money in (credit), Note, Category, Account or Dr / Cr; balances, value dates, cheque / ref numbers are skipped. Short keys (Dr, Cr, Rs) only match whole words.
@@ -548,21 +611,21 @@ Layout: the number pad is a 4×4 grid `7 8 9 ⌫ / 4 5 6 00 / 1 2 3 . / 0 (wide)
 ## 12. Brand: logo & animated splash
 
 ### Logo
-The logo is the **FINT₹ACK wordmark**: "FINTRACK" in wide capitals with the **rupee sign ₹ in place of the R**. In the app it is drawn in code (`Wordmark`, system font, semibold, expanded width, 8% letter spacing), not an image, so it stays sharp at every size, takes any colour, and each letter can be animated. The original artwork is navy (#2A324C) on white; in the current monochrome theme it is white on black.
+The logo is the **FINT₹ACK wordmark**: "FINTRACK" in wide capitals with the **rupee sign ₹ in place of the R**. In the app it is drawn in code (`Wordmark`, system font, semibold, expanded width, 8% letter spacing), not an image, so it stays sharp at every size, takes any colour, and each letter can be animated. The original artwork is navy (#2A324C) on white; in the app it is white on black.
 
-The short mark is the **₹ on its own** (`LogoMark`). The app icon (`Tools/make_app_icon.swift`) draws a white-to-light-grey ₹ on a graphite (#2C2C2E) to black tile, with dark (transparent background) and tinted (white on black) variants. `LogoTile` is the same look in SwiftUI for the About row.
+The short mark is the **coin**: a flat white face with a black ₹ and a thick ridged edge that shows as it turns (`Coin`, one angle as its only input). The splash spins it, About shows it, and the **app icon** is the coin part way through its turn, with the rings of the Add screen's dial behind it, on #0D0D0D. `Tools/make_app_icon.swift` draws the icon from the app's own `Coin`, in three versions: standard, dark (transparent, iOS adds its ground) and tinted (greys on black).
 
-### Splash timeline (about 2.6 s, `Splash/SplashView.swift`)
+### Splash timeline: "Coin spin" (about 2.6 s, `Splash/SplashView.swift`)
 | Time | What happens |
 |---|---|
-| 0.15 s | "F", "I", "N", "T" rise in one after another (rise + un-blur) |
-| 0.6 s | The ₹ drops in from above like a coin, with a bounce |
-| 0.9 s | Soft haptic; two white ripple rings spread from the ₹; a soft white glow fades in |
-| 0.9 s | "A", "C", "K" slide in from the right; a thin underline draws out from the centre |
-| 1.4 s | Tagline "Every rupee, on track." fades in; a light sweep crosses the word |
-| 2.4 s | The splash zooms in (×1.3) and fades out into the app, then it is removed |
+| 0 s | From the launch screen's pure black to the app's ground |
+| 0.15 s | The coin is tossed up to the centre, turning twice, while a rosette is engraved around it in one line |
+| 1.1 s | It lands face on: soft haptic. It shrinks into its own ₹, and F I N T and A C K open out on both sides; the rosette widens into the background |
+| 1.55 s | The tagline "EVERY RUPEE, ON TRACK." fades in |
+| 2.3 s | The splash zooms in (×1.3) and fades out into the app, then it is removed |
 
-With **Reduce Motion** on, everything appears at once and fades out after 1 s.
+A tap skips it. With **Reduce Motion** on, the finished word stands there from the first frame for 1.2 s and then only fades away.
+
 **Lesson learned:** a fully transparent overlay can still block every tap. The splash sets `allowsHitTesting(false)` while it fades and is removed from the view tree afterwards.
 
 ---
@@ -574,13 +637,13 @@ With **Reduce Motion** on, everything appears at once and fades out after 1 s.
 | "Paid by someone else" (they paid, I owe my share) | Planned next; today "I owe" only appears when someone overpays |
 | Automatic iCloud Drive backup | Not built; manual export / restore works |
 | PDF / Excel / CSV export, Google Sheets sync | Not built (import is built) |
-| Bank SMS → Shortcuts → Review Inbox | Not built (Siri and Back Tap are built) |
 | AI entry and Q&A (on-device Foundation Models) | Not built |
 | Budgets, recurring entries | Not built (no toggles shown) |
 | Import: old .xls, Numbers, PDF statements; per-row Paid for or tags during import | Not supported; edit entries after importing |
 | Separate Swift package for Core + XCTest / UI test targets + CI | Core, migration and import are tested with standalone harnesses; there is no test target in the Xcode project yet |
 | Undo of a new save | Hard-deletes the entry; the category `usageCount` increase is not rolled back |
-| Tested on | iOS Simulator (iPhone 18 Pro) only, not yet on a real iPhone. Siri voice and Back Tap need a real device to try end to end |
+| Bank messages | iOS has no way for an app to read SMS or email itself: the Shortcuts automation has to be set up once by the user |
+| Tested on | The redesign was checked on the iOS Simulator (iPhone 18 Pro, plus iPhone SE and mini page sizes, large text, Reduce Motion, privacy mode). Siri voice, Back Tap and the bank automation need a real device to try end to end |
 
 ---
 
@@ -601,8 +664,9 @@ Ordered by impact on **correct amounts**, the main goal.
 11. **Versioned schema + migration plan** (`VersionedSchema`, `SchemaMigrationPlan`) and a **versioned JSON backup** with a preview and a safety copy before restore.
 12. **Calculator rules** from Section 7 (percentage of the running total, operator replace, 2-decimal limit, Decimal → paise rounding).
 13. **Equal split remainder rule:** extra paise go to the first shares (me first), so shares always add up exactly.
-14. **Privacy mode through one `AmountText` component.**
+14. **Privacy mode through one `AmountText` component**, and hide only balances and income: with every expense masked too, the app can't be used while it is on.
 15. **Settle up with write-offs:** close a partial repayment as my spending or as spent on them, as a zero-money entry, so Dues and spending both stay true.
-16. **Swift 6 tips:** default MainActor isolation; mark pure logic `nonisolated`; declare `Shape`, `GeometryEffect` and `Layout` types `nonisolated struct`.
+16. **Give every fill its label colour** (`Tone`, Section 10) and test the palette with a small contrast check. A white label on a white box then can't happen.
+17. **Swift 6 tips:** default MainActor isolation; mark pure logic `nonisolated`; declare `Shape`, `GeometryEffect` and `Layout` types `nonisolated struct`.
 
-Expy already has things Fintrack does not, and those should be **kept**: the bank SMS / email parser and account matcher, the Review Inbox, the XLSX writer, the iCloud Drive folder backup, the category predictor, and its test suite. Both apps now have a statement importer and App Intents; Fintrack's import screen (column matching, per-row preview, duplicate flags, undo per file) and its one-page Siri & Back Tap setup are worth comparing with Expy's. The changes above are about the data model and the math underneath those features.
+Expy already has things Fintrack does not, and those should be **kept**: the XLSX writer, the iCloud Drive folder backup, the category predictor, and its test suite. Both apps now have a bank message parser with a review inbox, a statement importer and App Intents; Fintrack's review cards (undo, learned cards, a log of every message), its import screen (column matching, per-row preview, duplicate flags, undo per file) and its one-page Siri & Back Tap setup are worth comparing with Expy's. The changes above are about the data model and the math underneath those features.

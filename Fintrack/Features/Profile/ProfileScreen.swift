@@ -22,41 +22,38 @@ struct ProfileScreen: View {
 
         NavigationStack {
             ScrollView {
-                VStack(spacing: 22) {
-                    header
-                    netWorth(total, count: shown.filter { $0.kind != .unassigned }.count)
-                    VStack(alignment: .leading, spacing: 10) {
+                VStack(spacing: 26) {
+                    header.arrives(0)
+                    BalanceCard(total: total, count: shown.filter { $0.kind != .unassigned }.count).arrives(1)
+                    VStack(alignment: .leading, spacing: 0) {
                         SectionHeader(title: "Accounts", trailing: "\(shown.filter { $0.kind != .unassigned }.count)")
+                            .padding(.bottom, 8)
                         ForEach(balances, id: \.0.id) { account, balance in
                             NavigationLink {
                                 HistoryList(title: account.name, fixedAccountId: account.id)
                             } label: {
-                                AccountCard(account: account, balance: balance)
+                                AccountRow(account: account, balance: balance)
                             }
-                            .buttonStyle(PressableStyle(scale: 0.98))
+                            .buttonStyle(PressableStyle())
                         }
-                        NavigationLink {
-                            AccountsSettings()
-                        } label: {
-                            Label("Manage accounts", systemImage: "plus.circle")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(Theme.accent)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 48)
-                                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
-                        }
+                        NavigationLink { AccountsSettings() } label: { Text("Manage accounts") }
+                            .buttonStyle(OutlineStyle())
+                            .padding(.top, 18)
                     }
+                    .arrives(2)
                 }
                 .padding(16)
             }
             .background(Theme.background)
-            .navigationTitle("Profile")
+            .navigationTitle("profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { SettingsScreen() } label: { Image(systemName: "gearshape.fill") }
+                    NavigationLink { SettingsScreen() } label: { BoxIcon(symbol: "gearshape") }
+                        .buttonStyle(PressableStyle())
                         .accessibilityLabel("Settings")
                 }
+                .bare()
             }
             .alert("Your name", isPresented: $editingName) {
                 TextField("Name", text: $name)
@@ -76,72 +73,75 @@ struct ProfileScreen: View {
 
     private var header: some View {
         let photo = ProfilePhoto(photoData: photoData, initials: initials)
-        return HStack(spacing: 16) {
+        return VStack(spacing: 12) {
             PhotosPicker(selection: $photoItem, matching: .images) { photo }
-            .accessibilityLabel("Change photo")
+                .accessibilityLabel("Change photo")
             Button { editingName = true } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(name.isEmpty ? "Add your name" : name)
-                        .font(.title2.weight(.bold))
+                HStack(spacing: 8) {
+                    Text(name.isEmpty ? "add your name" : name)
+                        .font(Theme.Font.title(.title2))
                         .foregroundStyle(name.isEmpty ? Theme.textSecondary : Theme.textPrimary)
-                    Text("Tap to edit").font(.caption).foregroundStyle(Theme.textTertiary)
+                    Image(systemName: "pencil").font(.system(size: 14, weight: .regular)).foregroundStyle(Theme.edit)
                 }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            Spacer()
+            .buttonStyle(PressableStyle())
+            .accessibilityHint("Edits your name")
         }
+        .frame(maxWidth: .infinity)
     }
 
     private var initials: String {
         let parts = name.split(separator: " ").prefix(2).compactMap { $0.first.map(String.init) }
         return parts.isEmpty ? "F" : parts.joined().uppercased()
     }
+}
 
-    private func netWorth(_ total: Paise, count: Int) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Total balance").font(.subheadline.weight(.medium)).foregroundStyle(.black.opacity(0.6))
-            AmountText(paise: total, size: 38, weight: .bold, color: .black)
-            Text("Across \(count) account\(count == 1 ? "" : "s")").font(.caption.weight(.semibold)).foregroundStyle(.black.opacity(0.55))
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.brandGradient, in: RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
-        .overlay(alignment: .topTrailing) {
-            LogoMark(color: .black).frame(width: 90).opacity(0.10).offset(x: -6, y: 4)
+/// The total of all accounts. The eye hides it, every balance, and income.
+private struct BalanceCard: View {
+    let total: Paise
+    let count: Int
+
+    var body: some View {
+        let ink = Tone.main.label
+        HeroCard(tone: .main, rosette: 226) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("Total balance").caps(.caption)
+                    Spacer()
+                    PrivacyToggle(tint: ink, edge: ink.opacity(0.35)).background(Tone.main.color)
+                }
+                AmountText(paise: total, size: 42, color: ink, hero: true, isPrivate: true).padding(.top, 14)
+                Text("Across \(count) account\(count == 1 ? "" : "s")").font(.footnote.weight(.semibold)).padding(.top, 4)
+            }
+            .padding(18)
         }
     }
 }
 
-struct AccountCard: View {
+struct AccountRow: View {
     let account: Account
     let balance: Paise
+    @AppStorage("privacyMode") private var privacy = false
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: account.kind.symbol)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 44, height: 44)
-                .background(tint.opacity(0.15), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            VStack(alignment: .leading, spacing: 2) {
+            SymbolBadge(symbol: account.kind.symbol, size: 42)
+            VStack(alignment: .leading, spacing: 4) {
                 Text(account.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textPrimary)
-                Text(account.kind.title).font(.caption).foregroundStyle(Theme.textSecondary)
+                Text(account.kind.title).caps().foregroundStyle(Theme.textSecondary)
             }
             Spacer()
-            AmountText(paise: balance, size: 17, weight: .bold, color: balance < 0 ? Theme.red : Theme.textPrimary)
-            Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.textTertiary)
+            // Its color would still give away an account below zero.
+            AmountText(paise: balance, size: 17, weight: .bold,
+                       color: balance < 0 && !privacy ? Theme.attention : Theme.textPrimary, isPrivate: true)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Theme.textTertiary)
         }
-        .padding(14)
-        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.medium, style: .continuous))
-    }
-
-    private var tint: Color {
-        switch account.kind {
-        case .cash: Theme.green
-        case .bank: Theme.blue
-        case .upi: Theme.orange
-        case .unassigned: Theme.textTertiary
-        }
+        .padding(.vertical, 14)
+        .contentShape(Rectangle())
+        .overlay(alignment: .bottom) { Theme.separator.frame(height: 1) }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -158,20 +158,22 @@ private struct ProfilePhoto: View {
                     Image(uiImage: img).resizable().scaledToFill()
                 } else {
                     Text(initials)
-                        .font(.system(size: 28, weight: .bold, design: .rounded))
-                        .foregroundStyle(.black)
+                        .font(Theme.Font.hero(30))
+                        .foregroundStyle(Theme.textPrimary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Theme.brandGradient)
+                        .background(Theme.raised)
                 }
             }
-            .frame(width: 76, height: 76)
+            .frame(width: 80, height: 80)
             .clipShape(Circle())
-            Image(systemName: "camera.fill")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(.black)
+            .padding(5)
+            .overlay(Circle().strokeBorder(Theme.outline))
+            Image(systemName: "camera")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
                 .frame(width: 26, height: 26)
-                .background(Theme.coin, in: Circle())
-                .overlay(Circle().strokeBorder(Theme.background, lineWidth: 3))
+                .background(Theme.elevated)
+                .overlay(Rectangle().strokeBorder(Theme.outline))
         }
     }
 }

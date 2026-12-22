@@ -9,6 +9,7 @@ struct FintrackApp: App {
 
     init() {
         UNUserNotificationCenter.current().delegate = NotificationRouter.shared
+        Theme.styleNavigationTitles()
     }
 
     var body: some Scene {
@@ -17,6 +18,7 @@ struct FintrackApp: App {
                 .environment(toasts)
                 .preferredColorScheme(.dark)
                 .tint(Theme.accent)
+                .toggleStyle(BoxSwitchStyle())
         }
         .modelContainer(container)
     }

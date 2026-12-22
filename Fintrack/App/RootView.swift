@@ -31,6 +31,10 @@ final class AppRouter {
     var tab: AppTab = .add
     /// The bell list on the Add screen is open.
     var showBankInbox = false
+    /// Goes up each time a saved amount reaches the History tab, which nods to it.
+    private(set) var landings = 0
+
+    func amountLanded() { landings += 1 }
 
     /// Back Tap / "Open keypad" shortcut: jump straight to the Add keypad.
     func openKeypad() {
@@ -48,6 +52,7 @@ struct RootView: View {
     @State private var router = AppRouter.shared
     @State private var showSplash = !ProcessInfo.processInfo.arguments.contains("-skipSplash")
     @State private var splashExit = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -61,7 +66,16 @@ struct RootView: View {
                     Tab(value: AppTab.insights) { InsightsScreen().barRoom() }
                     Tab(value: AppTab.profile) { ProfileScreen().barRoom() }
                 }
-                FintrackTabBar(selection: $router.tab)
+                // Rows fade out behind the bar instead of showing around its edges. Nothing
+                // scrolls on Add, where this would only dim the lowest keys.
+                Color.clear.frame(height: FintrackTabBar.room + 28)
+                    .background(LinearGradient(stops: [.init(color: Theme.background.opacity(0), location: 0),
+                                                       .init(color: Theme.background.opacity(0.9), location: 0.55),
+                                                       .init(color: Theme.background, location: 0.8)],
+                                               startPoint: .top, endPoint: .bottom), ignoresSafeAreaEdges: .bottom)
+                    .opacity(router.tab == .add ? 0 : 1)
+                    .allowsHitTesting(false)
+                FintrackTabBar(selection: $router.tab, landings: router.landings)
             }
             .overlay(alignment: .bottom) {
                 ToastView().padding(.bottom, FintrackTabBar.room + 12)
@@ -76,7 +90,7 @@ struct RootView: View {
                         showSplash = false
                     }
                 }
-                .scaleEffect(splashExit ? 1.3 : 1)
+                .scaleEffect(splashExit && !reduceMotion ? 1.3 : 1)
                 .opacity(splashExit ? 0 : 1)
                 .allowsHitTesting(!splashExit)
                 .zIndex(1)
@@ -95,15 +109,19 @@ extension View {
     }
 }
 
-/// Floating pill bar: History · Dues · Add · Insights · Profile. Line icons;
-/// the selected tab is white and the rest grey. Add is a flat white circle
-/// inside the pill (no glow, not raised).
+/// Floating bar: History · Dues · Add · Insights · Profile. A short white bar marks the
+/// chosen tab and slides between tabs. Add is a key set into the bar.
 struct FintrackTabBar: View {
     @Binding var selection: AppTab
+    var landings = 0
 
     static let height: CGFloat = 64
-    /// Space each screen keeps clear at the bottom: the pill plus its gap.
+    /// Space each screen keeps clear at the bottom: the bar plus its gap.
     static let room: CGFloat = height + 8
+
+    @Namespace private var marker
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var bounces: [AppTab: Int] = [:]
 
     var body: some View {
         HStack(spacing: 0) {
@@ -113,10 +131,12 @@ struct FintrackTabBar: View {
         }
         .padding(.horizontal, 6)
         .frame(height: Self.height)
-        .background(Theme.surface, in: Capsule())
-        .overlay(Capsule().strokeBorder(Theme.separator, lineWidth: 1))
+        .background(Theme.surface)
+        .overlay(Rectangle().strokeBorder(Theme.outline).allowsHitTesting(false))
         .padding(.horizontal, 16)
         .padding(.bottom, 2)
+        .animation(reduceMotion ? Theme.Motion.fade : Theme.Motion.spring, value: selection)
+        .onChange(of: landings) { bounces[.history, default: 0] += 1 }
     }
 
     private func item(_ tab: AppTab) -> some View {
@@ -124,17 +144,23 @@ struct FintrackTabBar: View {
         return Button {
             select(tab)
         } label: {
-            VStack(spacing: 3) {
+            VStack(spacing: 5) {
                 Image(systemName: tab.symbol)
-                    .symbolVariant(.none)
-                    .font(.system(size: 20, weight: on ? .semibold : .regular))
-                    .frame(height: 24)
-                Text(tab.title).font(.system(size: 10, weight: on ? .semibold : .medium))
+                    .symbolVariant(on ? .fill : .none)
+                    .font(.system(size: 19, weight: .regular))
+                    .frame(height: 23)
+                    .symbolEffect(.bounce, options: .speed(1.3), value: bounces[tab, default: 0])
+                Text(tab.title).font(.system(size: 9, weight: .semibold)).tracking(1).textCase(.uppercase)
             }
-            .foregroundStyle(on ? Theme.textPrimary : Theme.textSecondary)
+            .foregroundStyle(on ? Theme.accent : Theme.textSecondary)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay(alignment: .top) {
+                if on {
+                    Theme.accent.frame(width: 30, height: 3)
+                        .matchedGeometryEffect(id: "marker", in: marker)
+                }
+            }
             .contentShape(Rectangle())
-            .animation(Theme.Motion.snappy, value: on)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tab.title)
@@ -147,14 +173,12 @@ struct FintrackTabBar: View {
             select(.add)
         } label: {
             Image(systemName: "plus")
-                .font(.system(size: 22, weight: .bold))
-                .foregroundStyle(.black)
-                .frame(width: 48, height: 48)
-                .background(Circle().fill(Color.white))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .contentShape(Rectangle())
+                .font(.system(size: 21, weight: .semibold))
+                .rotationEffect(.degrees(on || reduceMotion ? 0 : -90))
+                .frame(width: 46, height: 46)
         }
-        .buttonStyle(KeyStyle(scale: 0.9))
+        .buttonStyle(BlockStyle())
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityLabel("Add")
         .accessibilityAddTraits(on ? [.isSelected] : [])
     }
@@ -162,6 +186,8 @@ struct FintrackTabBar: View {
     private func select(_ tab: AppTab) {
         guard tab != selection else { return }
         Haptics.select()
+        bounces[tab, default: 0] += 1
+        // Only the bar animates; the screens themselves switch at once.
         selection = tab
     }
 }

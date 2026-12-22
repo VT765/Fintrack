@@ -41,7 +41,7 @@ struct HistoryFilter: Equatable {
 struct HistoryScreen: View {
     var body: some View {
         NavigationStack {
-            HistoryList(title: "History")
+            HistoryList(title: "history")
         }
     }
 }
@@ -67,6 +67,7 @@ struct HistoryList: View {
     @State private var customRange: ClosedRange<Date> = Calendar.current.date(byAdding: .day, value: -30, to: .now)!...Date.now
     @State private var showCustom = false
     @State private var search = ""
+    @State private var searching = false
     @State private var filter = HistoryFilter()
     @State private var showFilters = false
     @State private var editing: Entry?
@@ -77,9 +78,8 @@ struct HistoryList: View {
 
     private var interval: DateInterval? { period.interval(custom: customRange) }
 
-    private var visible: [Entry] {
+    private func visible(_ lk: Lookup) -> [Entry] {
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
-        let lk = lookup
         return entries.filter { e in
             if let interval, !(e.date >= interval.start && e.date < interval.end) { return false }
             if let a = fixedAccountId ?? filter.accountId, e.accountId != a, e.toAccountId != a { return false }
@@ -95,7 +95,7 @@ struct HistoryList: View {
             if let c = filter.categoryId, lk.root(e.categoryId)?.id != c { return false }
             if !q.isEmpty {
                 let names = e.otherPeople.compactMap { lk.people[$0]?.name } + lk.tagNames(e.tagIds)
-                let hay = ([e.note, lk.title(for: e), lk.root(e.categoryId)?.name ?? "", lk.tag(for: e)?.0 ?? "",
+                let hay = ([e.note, lk.title(for: e), lk.root(e.categoryId)?.name ?? "", lk.tag(for: e) ?? "",
                             lk.accounts[e.accountId]?.name ?? ""] + names).joined(separator: " ").lowercased()
                 if !hay.contains(q) { return false }
             }
@@ -103,54 +103,58 @@ struct HistoryList: View {
         }
     }
 
-    private var groups: [(day: Date, items: [Entry])] {
+    private func days(_ rows: [Entry]) -> [(day: Date, items: [Entry])] {
         let cal = Calendar.current
-        let dict = Dictionary(grouping: visible) { cal.startOfDay(for: $0.date) }
+        let dict = Dictionary(grouping: rows) { cal.startOfDay(for: $0.date) }
         return dict.keys.sorted(by: >).map { ($0, dict[$0]!.sorted { $0.date > $1.date }) }
     }
 
     var body: some View {
-        let rows = visible
+        let lk = lookup
+        let rows = visible(lk)
         let ledger = rows.ledger
         List {
             Section {
-                periodChips
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 8, trailing: 16))
+                if searching {
+                    FieldBox(prompt: "Note, category, person, #tag", text: $search, symbol: "magnifyingglass", startsFocused: true)
+                        .bareRow(bottom: 14)
+                }
+                periodChips.bareRow(bottom: 16)
+                if filter.isActive { clearFilters.bareRow(bottom: 16) }
                 SummaryCard(mySpending: Ledger.mySpending(ledger), forOthers: Ledger.forOthers(ledger),
                             received: Ledger.receivedBack(ledger) + Ledger.income(ledger))
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 12, trailing: 16))
+                    .arrives(0)
+                    .bareRow()
             }
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
 
             if rows.isEmpty {
-                EmptyState(symbol: "tray", title: "Nothing here yet",
-                           message: search.isEmpty && !filter.isActive ? "Entries you save show up here, grouped by day." : "No entries match your search or filters.")
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                let narrowed = !search.isEmpty || filter.isActive
+                EmptyState(symbol: narrowed ? "magnifyingglass" : "tray",
+                           title: narrowed ? "No matches" : "Nothing here yet",
+                           message: narrowed ? "No entries match your search or filters in this period." : "Entries you save show up here, grouped by day.")
+                    .bareRow()
             }
 
-            ForEach(groups, id: \.day) { group in
+            ForEach(days(rows), id: \.day) { group in
                 Section {
                     ForEach(group.items) { e in
-                        EntryRow(entry: e, lookup: lookup)
+                        EntryRow(entry: e, lookup: lk)
                             .contentShape(Rectangle())
                             .onTapGesture { Haptics.select(); if e.kind != .writeOff { editing = e } }
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                 Button(role: .destructive) { delete(e) } label: { Label("Delete", systemImage: "trash") }
-                                    .tint(Theme.swipeDelete)
+                                    .tint(Theme.Swipe.remove)
                             }
                             .swipeActions(edge: .leading) {
                                 if e.kind != .writeOff {
-                                    Button { editing = e } label: { Label("Edit", systemImage: "pencil") }.tint(Theme.swipeEdit)
+                                    Button { editing = e } label: { Label("Edit", systemImage: "pencil") }.tint(Theme.Swipe.edit)
                                 }
                             }
-                            .listRowBackground(Theme.background)
-                            .listRowSeparatorTint(Theme.separator)
+                            .boxRow()
                     }
                 } header: {
-                    HStack {
-                        Text(group.day.dayTitle).font(.footnote.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(group.day.dayTitle).caps(.caption).foregroundStyle(Theme.textSecondary)
                         Spacer()
                         let spent = Ledger.mySpending(group.items.ledger)
                         if spent > 0 {
@@ -158,24 +162,25 @@ struct HistoryList: View {
                         }
                     }
                     .textCase(nil)
+                    .boxHeader()
                 }
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        .boxList()
         .background(Theme.background)
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle(title)
-        .searchable(text: $search, prompt: "Search notes, categories, people, #tags")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { showFilters = true } label: {
-                    Image(systemName: filter.isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
-                        .foregroundStyle(filter.isActive ? Theme.accent : Theme.textPrimary)
+            BarButton(symbol: searching ? "xmark" : "magnifyingglass", label: searching ? "Close search" : "Search", on: searching) {
+                withAnimation(Theme.Motion.spring) {
+                    searching.toggle()
+                    if !searching { search = "" }
                 }
-                .accessibilityLabel("Filters")
+            }
+            BarButton(symbol: "line.3.horizontal.decrease", label: filter.isActive ? "Filters, on" : "Filters", on: filter.isActive) {
+                showFilters = true
             }
         }
-        .animation(Theme.Motion.spring, value: period)
         .animation(Theme.Motion.spring, value: filter)
         .sheet(item: $editing) { e in
             QuickAddScreen(editing: e, onSaved: {})
@@ -187,26 +192,43 @@ struct HistoryList: View {
                         people: people.filter { $0.archivedAt == nil }, tags: tags.filter { $0.archivedAt == nil },
                         hideAccount: fixedAccountId != nil, hidePerson: fixedPersonId != nil, hideTag: fixedTagId != nil)
                 .presentationDetents([.medium, .large])
-                .presentationBackground(Theme.surface)
         }
         .sheet(isPresented: $showCustom) {
             CustomRangeSheet(range: $customRange)
                 .presentationDetents([.medium])
-                .presentationBackground(Theme.surface)
         }
     }
 
     private var periodChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach([Period.today, .week, .month, .year, .all, .custom]) { p in
-                    PillChip(title: p == .custom && period == .custom ? rangeLabel : p.title, selected: period == p) {
-                        period = p
-                        if p == .custom { showCustom = true }
-                    }
-                }
-            }
+        ChipSlider(options: [Period.today, .week, .month, .year, .all, .custom], selection: period) { p in
+            p == .custom && period == .custom ? rangeLabel : p.title
+        } onSelect: { p in
+            period = p
+            if p == .custom { showCustom = true }
         }
+    }
+
+    /// Says that a filter is hiding entries, and takes it off.
+    private var clearFilters: some View {
+        Button {
+            Haptics.select()
+            filter = HistoryFilter()
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "line.3.horizontal.decrease").font(.caption.weight(.semibold))
+                Text("Filtered").font(.subheadline.weight(.semibold))
+                Spacer()
+                Text("Clear").caps(.caption, weight: .bold)
+                Image(systemName: "xmark").font(.caption.weight(.semibold))
+            }
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 14)
+            .frame(height: 44)
+            .background(Tone.main.tile)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityLabel("Clear filters")
     }
 
     private var rangeLabel: String {
@@ -218,94 +240,97 @@ struct HistoryList: View {
         Haptics.warning()
         withAnimation { e.deletedAt = .now }
         try? context.save()
-        toasts.show("Entry deleted", symbol: "trash.fill", actionTitle: "Undo") {
+        toasts.show("Entry deleted", symbol: "trash", actionTitle: "Undo") {
             withAnimation { e.deletedAt = nil }
             try? context.save()
         }
     }
 }
 
+/// My spending in large, how it compares with what I paid for others, and money in.
 struct SummaryCard: View {
     let mySpending: Paise
     let forOthers: Paise
     let received: Paise
 
     var body: some View {
-        HStack(spacing: 0) {
-            stat("My spending", mySpending, Theme.accent)
-            divider
-            stat("For others", forOthers, Theme.lilac)
-            divider
-            stat("Money in", received, Theme.green)
-        }
-        .padding(.vertical, 16)
-        .background(
-            LinearGradient(colors: [Theme.surface, Theme.elevated.opacity(0.6)], startPoint: .topLeading, endPoint: .bottomTrailing),
-            in: RoundedRectangle(cornerRadius: Theme.Radius.medium, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.medium, style: .continuous).strokeBorder(Theme.separator))
-    }
-
-    private var divider: some View {
-        Rectangle().fill(Theme.separator).frame(width: 1, height: 36)
-    }
-
-    private func stat(_ title: String, _ value: Paise, _ tint: Color) -> some View {
-        VStack(spacing: 6) {
-            HStack(spacing: 5) {
-                Circle().fill(tint).frame(width: 6, height: 6)
-                Text(title).font(.caption.weight(.medium)).foregroundStyle(Theme.textSecondary)
+        Card(padding: 0) {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 7) {
+                        Circle().fill(Theme.accent).frame(width: 8, height: 8)
+                        Text("My spending").caps().foregroundStyle(Theme.textSecondary)
+                    }
+                    AmountText(paise: mySpending, size: 38, hero: true)
+                }
+                .accessibilityElement(children: .combine)
+                .padding(16)
+                SplitBar(parts: [.init(value: mySpending, tone: .main), .init(value: forOthers, tone: .quiet)], height: 6)
+                StatRow(stats: [.init(title: "For others", value: forOthers, tone: .quiet),
+                                .init(title: "Money in", value: received, color: received > 0 ? Theme.credit : Theme.textPrimary, isPrivate: true)])
             }
-            AmountText(paise: value, size: 18, weight: .bold)
         }
-        .frame(maxWidth: .infinity)
     }
 }
 
 struct EntryRow: View {
     let entry: Entry
     let lookup: Lookup
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let root = lookup.root(entry.categoryId)
-        HStack(spacing: 12) {
-            badge(root)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(lookup.title(for: entry)).font(.subheadline.weight(.semibold)).lineLimit(1)
-                HStack(spacing: 6) {
-                    if let (tag, color) = lookup.tag(for: entry) {
-                        Text(tag)
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(color)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(color.opacity(0.14), in: Capsule())
-                            .lineLimit(1)
-                    }
-                    Text(detail)
-                        .font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
-                }
-            }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 3) {
-                AmountText(paise: entry.amount, sign: sign, size: 16, weight: .bold, color: amountColor)
-                Text(subline).font(.caption2).foregroundStyle(Theme.textTertiary).lineLimit(1)
+        // With very large text there is no room side by side: the amount goes under the words.
+        let stacked = typeSize.isAccessibilitySize
+        let row = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 8))
+        HStack(alignment: stacked ? .top : .center, spacing: 12) {
+            badge
+            row {
+                words.frame(maxWidth: .infinity, alignment: .leading)
+                money(stacked ? .leading : .trailing)
             }
         }
-        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(entry.kind == .writeOff ? [] : .isButton)
     }
 
-    @ViewBuilder private func badge(_ root: Category?) -> some View {
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(lookup.title(for: entry)).font(.subheadline.weight(.semibold)).nameLines()
+            HStack(spacing: 6) {
+                if let tag = lookup.tag(for: entry) {
+                    Text(tag)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .background(Tone.neutral.tile)
+                        .lineLimit(1)
+                        // Who it was for matters more than the note, so the note is cut first.
+                        .layoutPriority(1)
+                }
+                Text(detail)
+                    .font(.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+            }
+        }
+    }
+
+    private func money(_ side: HorizontalAlignment) -> some View {
+        VStack(alignment: side, spacing: 3) {
+            AmountText(paise: entry.amount, sign: sign, size: 16, weight: .bold, color: amountColor,
+                       isPrivate: entry.kind == .credit && entry.creditType != .repayment)
+            Text(subline).font(.caption2).foregroundStyle(Theme.textTertiary).lineLimit(1)
+        }
+    }
+
+    @ViewBuilder private var badge: some View {
         switch entry.kind {
         case .transfer:
-            Image(systemName: "arrow.left.arrow.right").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.blue)
-                .frame(width: 42, height: 42).background(Theme.blue.opacity(0.15), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            SymbolBadge(symbol: "arrow.left.arrow.right", size: 42)
         case .writeOff:
-            Image(systemName: "checkmark.seal").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.textSecondary)
-                .frame(width: 42, height: 42).background(Theme.elevated, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            SymbolBadge(symbol: "checkmark.seal", size: 42)
         case .credit where entry.creditType == .repayment:
-            Image(systemName: "arrow.uturn.left").font(.system(size: 16, weight: .bold)).foregroundStyle(Theme.green)
-                .frame(width: 42, height: 42).background(Theme.green.opacity(0.15), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+            SymbolBadge(symbol: "arrow.uturn.left", size: 42)
         default:
-            CategoryBadge(icon: root?.icon ?? CategoryIcon.fallback, color: root?.colorHex ?? 0x8E8E93, size: 42)
+            CategoryBadge(icon: lookup.root(entry.categoryId)?.icon ?? CategoryIcon.fallback, size: 42)
         }
     }
 
@@ -320,9 +345,8 @@ struct EntryRow: View {
     private var amountColor: Color {
         switch entry.kind {
         case .debit: Theme.textPrimary
-        case .credit: Theme.green
-        case .transfer: Theme.blue
-        case .writeOff: Theme.textSecondary
+        case .credit: Theme.credit
+        case .transfer, .writeOff: Theme.textSecondary
         }
     }
 
@@ -357,23 +381,23 @@ struct FilterSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        NavigationStack {
+        SheetPage(title: "Filters", action: "Show entries", perform: { dismiss() }) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 24) {
                     group("Type") {
                         ForEach(EntryKind.allCases, id: \.self) { k in
-                            PillChip(title: k.title, selected: filter.kinds.contains(k)) { toggle(&filter.kinds, k) }
+                            Chip(title: k.title, symbol: k.symbol, selected: filter.kinds.contains(k)) { toggle(&filter.kinds, k) }
                         }
                     }
                     group("Paid for") {
                         ForEach(PaidForFilter.allCases, id: \.self) { f in
-                            PillChip(title: f.title, selected: filter.paidFor.contains(f), tint: Theme.lilac) { toggle(&filter.paidFor, f) }
+                            Chip(title: f.title, selected: filter.paidFor.contains(f)) { toggle(&filter.paidFor, f) }
                         }
                     }
                     if !hideTag, !tags.isEmpty {
                         group("Tag") {
                             ForEach(tags) { t in
-                                PillChip(title: "#\(t.name)", selected: filter.tagId == t.id) {
+                                Chip(title: "#\(t.name)", selected: filter.tagId == t.id) {
                                     filter.tagId = filter.tagId == t.id ? nil : t.id
                                 }
                             }
@@ -382,7 +406,7 @@ struct FilterSheet: View {
                     if !hideAccount {
                         group("Account") {
                             ForEach(accounts) { a in
-                                PillChip(title: a.name, symbol: a.kind.symbol, selected: filter.accountId == a.id) {
+                                Chip(title: a.name, symbol: a.kind.symbol, selected: filter.accountId == a.id) {
                                     filter.accountId = filter.accountId == a.id ? nil : a.id
                                 }
                             }
@@ -390,7 +414,7 @@ struct FilterSheet: View {
                     }
                     group("Category") {
                         ForEach(categories) { c in
-                            PillChip(title: c.symbolName == nil ? "\(c.icon) \(c.name)" : c.name, symbol: c.symbolName, selected: filter.categoryId == c.id, tint: Theme.category(c.colorHex)) {
+                            Chip(title: c.symbolName == nil ? "\(c.icon) \(c.name)" : c.name, symbol: c.symbolName, selected: filter.categoryId == c.id) {
                                 filter.categoryId = filter.categoryId == c.id ? nil : c.id
                             }
                         }
@@ -398,22 +422,23 @@ struct FilterSheet: View {
                     if !hidePerson, !people.isEmpty {
                         group("Person") {
                             ForEach(people) { p in
-                                PillChip(title: p.name, selected: filter.personId == p.id, tint: Theme.lilac) {
+                                Chip(title: p.name, selected: filter.personId == p.id) {
                                     filter.personId = filter.personId == p.id ? nil : p.id
                                 }
                             }
                         }
                     }
                 }
-                .padding(20)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 20)
             }
-            .navigationTitle("Filters")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Reset") { filter = HistoryFilter() }.disabled(!filter.isActive)
+        } extra: {
+            if filter.isActive {
+                Button { Haptics.select(); withAnimation(Theme.Motion.snappy) { filter = HistoryFilter() } } label: {
+                    Text("Reset").caps(.caption, weight: .bold).foregroundStyle(Theme.accent)
+                        .frame(minHeight: 44).padding(.horizontal, 8).contentShape(Rectangle())
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.fontWeight(.bold) }
+                .buttonStyle(PressableStyle())
             }
         }
     }
@@ -421,7 +446,7 @@ struct FilterSheet: View {
     private func group<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: title)
-            FlowLayout(spacing: 8) { content() }
+            FlowLayout(spacing: 9) { content() }
         }
     }
 
@@ -437,19 +462,12 @@ struct CustomRangeSheet: View {
     @State private var end = Date.now
 
     var body: some View {
-        NavigationStack {
-            Form {
+        SheetPage(title: "Custom range", action: "Apply", perform: { range = start...end; dismiss() }) {
+            SheetForm {
                 DatePicker("From", selection: $start, in: ...end, displayedComponents: .date)
                 DatePicker("To", selection: $end, in: start...Date.now, displayedComponents: .date)
             }
-            .scrollContentBackground(.hidden)
-            .navigationTitle("Custom range")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Apply") { range = start...end; dismiss() }.fontWeight(.bold)
-                }
-            }
+            .tint(Theme.calendarTint)
         }
         .onAppear { start = range.lowerBound; end = range.upperBound }
     }

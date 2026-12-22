@@ -31,19 +31,6 @@ struct CategoryLabel: View {
     }
 }
 
-extension Theme {
-    /// A category's colour for its icon: brighter than the muted chart colour, so
-    /// the symbols are easy to tell apart on black.
-    static func categoryIcon(_ hex: Int, opacity: Double = 1) -> Color {
-        let r = Double((hex >> 16) & 0xFF) / 255
-        let g = Double((hex >> 8) & 0xFF) / 255
-        let b = Double(hex & 0xFF) / 255
-        let gray = 0.299 * r + 0.587 * g + 0.114 * b
-        func soften(_ c: Double) -> Double { c * 0.8 + gray * 0.2 }
-        return Color(.sRGB, red: soften(r), green: soften(g), blue: soften(b), opacity: opacity)
-    }
-}
-
 extension Category {
     /// The symbol name when the icon is one, for `Label(_:systemImage:)` in menus.
     @MainActor var symbolName: String? { CategoryIcon.isSymbol(icon) ? icon : nil }
