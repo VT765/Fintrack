@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct SettingsScreen: View {
     @AppStorage("privacyMode") private var privacy = false
+    @AppStorage("exportDesign") private var exportDesign = true
     @Environment(\.modelContext) private var context
     @Environment(ToastCenter.self) private var toasts
 
@@ -31,6 +32,14 @@ struct SettingsScreen: View {
                 BoxHeading(title: "Privacy")
             } footer: {
                 Footnote("Shows ₹••• in place of your account balances, total balance and income. What you spend and your dues stay visible. The eye on your balance in Profile does the same.")
+            }
+            Section {
+                NavigationLink { ExportScreen() } label: { Label("Export entries", symbol: "arrow.up.doc") }
+                Toggle(isOn: $exportDesign.animation()) { Label("Fintrack design", symbol: "seal") }
+            } header: {
+                BoxHeading(title: "Export", trailing: "Excel · PDF · CSV")
+            } footer: {
+                Footnote("Excel and PDF files carry the logo, the black header and the look of the app. Turn it off for plain files. CSV is plain text, so it never has a design.")
             }
             Section {
                 Button { export() } label: { Label("Export backup", symbol: "square.and.arrow.up") }

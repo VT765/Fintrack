@@ -167,6 +167,7 @@ struct HistoryList: View {
             }
         }
         .boxList()
+        .clearOfBar(fixedAccountId != nil || fixedPersonId != nil || fixedTagId != nil)
         .background(Theme.background)
         .scrollDismissesKeyboard(.immediately)
         .navigationTitle(title)

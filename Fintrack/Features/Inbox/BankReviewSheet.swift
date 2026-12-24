@@ -90,6 +90,7 @@ struct BankReviewSheet: View {
                 Text(pasteResult ?? "")
             }
         }
+        .environment(\.barRoom, 0)
         .presentationBackground(Theme.background)
         .overlay(alignment: .bottom) { ToastView().padding(.bottom, inbox.items.count > 1 ? 84 : 24) }
         .sheet(item: $editing) { d in

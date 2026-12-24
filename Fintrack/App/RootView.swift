@@ -33,6 +33,8 @@ final class AppRouter {
     var showBankInbox = false
     /// Goes up each time a saved amount reaches the History tab, which nods to it.
     private(set) var landings = 0
+    /// How many pages on screen have a button pinned right over the tab bar.
+    var pinnedBars = 0
 
     func amountLanded() { landings += 1 }
 
@@ -67,13 +69,14 @@ struct RootView: View {
                     Tab(value: AppTab.profile) { ProfileScreen().barRoom() }
                 }
                 // Rows fade out behind the bar instead of showing around its edges. Nothing
-                // scrolls on Add, where this would only dim the lowest keys.
+                // scrolls on Add, where this would only dim the lowest keys, and a button pinned
+                // over the bar has a fade of its own.
                 Color.clear.frame(height: FintrackTabBar.room + 28)
                     .background(LinearGradient(stops: [.init(color: Theme.background.opacity(0), location: 0),
                                                        .init(color: Theme.background.opacity(0.9), location: 0.55),
                                                        .init(color: Theme.background, location: 0.8)],
                                                startPoint: .top, endPoint: .bottom), ignoresSafeAreaEdges: .bottom)
-                    .opacity(router.tab == .add ? 0 : 1)
+                    .opacity(router.tab == .add || router.pinnedBars > 0 ? 0 : 1)
                     .allowsHitTesting(false)
                 FintrackTabBar(selection: $router.tab, landings: router.landings)
             }
@@ -102,10 +105,12 @@ struct RootView: View {
 }
 
 extension View {
-    /// Hides the system tab bar and keeps space at the bottom for the floating bar.
+    /// Hides the system tab bar and keeps space at the bottom for the floating bar. Pages opened
+    /// inside the tab don't get that space; they learn from `barRoom` how much to keep.
     func barRoom() -> some View {
         toolbar(.hidden, for: .tabBar)
             .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: FintrackTabBar.room) }
+            .environment(\.barRoom, FintrackTabBar.room)
     }
 }
 

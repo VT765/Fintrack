@@ -12,7 +12,7 @@
 | Storage | 100% on device (SwiftData). No server, no login, no account |
 | Currency | INR only, Indian grouping (₹1,23,456.50) |
 | Theme | Black, white and grey; colour only where it says something (Section 10). Dark only, portrait only |
-| Size | ~11,900 lines of Swift in 46 files |
+| Size | ~13,900 lines of Swift in 54 files |
 | Bundle id | `com.varunthacker.fintrack` |
 
 ---
@@ -50,6 +50,11 @@ Fintrack/
     Import/
       SheetReader.swift        .xlsx reader (zip + raw deflate + XML) and RFC 4180 CSV parser
       ImportMapper.swift       heading row + column guessing, Indian dates / amounts, keyword categories, duplicates
+    Export/
+      ExportPeriod.swift       Last month / this month / financial year / all / custom, and how files name them
+      ExportReport.swift       Everything an exported file says, worked out once by Ledger
+      ExportCSV.swift          The entries as one plain table
+      XLSXWriter.swift         .xlsx writer (cells, styles, formulas, pictures, zip), the other half of SheetReader
   Data/
     Models.swift               SwiftData @Models (V2) + FintrackSchemaV2 + migration plan
     SchemaV1.swift             Frozen copy of the V1 models (needed to migrate old stores)
@@ -85,6 +90,8 @@ Fintrack/
     Insights/                  InsightsScreen (scope toggle, totals, donut, trend, tags, people, income)
     Profile/                   ProfileScreen (+ BalanceCard, AccountRow)
     Import/                    ImportScreen (pick file, past imports), ImportSession, ImportReviewView
+    Export/                    ExportScreen (+ preview), ExportWorkbook (the Excel design), ReportPages (the PDF pages),
+                               ExportFile (makes the file, draws the logo for Excel)
     Settings/                  SettingsScreen, Accounts, Categories, GroupsSettings (people, groups, tags),
                                ShortcutsSettings (Siri & Back Tap), BankSettings (Bank SMS & email)
   Assets.xcassets              AppIcon (light / dark / tinted), AccentColor (off-white #F2F2F2)
@@ -92,6 +99,7 @@ Tools/
   make_app_icon.swift          Renders the three 1024×1024 app icons from the app's own Coin
   ContrastCheck/               Checks that every label in Palette.swift can be read on what it is drawn on
   ImportTests/                 Import test harness + real .xlsx / .csv fixtures
+  ExportTests/                 Export test harness: numbers against Ledger, files read back with the import reader
 ```
 
 **Layering rule:** `Core` → knows nothing about the UI or the database. `Data` → SwiftData models, which turn themselves into plain `LedgerEntry` values (`entry.ledger`). `Features` → screens use `@Query` to read models, convert them to `[LedgerEntry]`, and ask `Ledger` for every number.
@@ -235,6 +243,7 @@ The store change itself is lightweight (only new optional fields and new models)
 | `lastDebitCategoryId` / `lastCreditCategoryId` | last-used category per side |
 | `activeTagIds` | pinned tags, added to every new entry (comma-separated ids) |
 | `importBatchNames` | batch id → file name, for the "Past imports" list |
+| `exportDesign` | Bool, on by default: exported Excel and PDF files carry the logo and look of the app (Section 11.10) |
 | `bankAutoLog` / `bankNotify` | bank messages: save on their own when safe / show a "Review in Fintrack" notification |
 | `bankDigitsAccount` | last digits of a card or account → the account I confirmed for them |
 
@@ -445,6 +454,7 @@ The page always fits the screen without scrolling. Where it can't be full size (
 
 - **Format:** one pretty-printed JSON file `fintrack-backup-v2.json`, `version: 2`, ISO-8601 dates, sorted keys. It contains **every** account, category, people group, person, tag group, tag and entry (deleted entries included), with each entry's shares (and their modes), tags and import batch id. Plain DTO structs keep the file independent of SwiftData.
 - **Export:** Settings → Export backup → share sheet (Files, iCloud Drive, AirDrop…).
+- A backup is for moving and keeping data; the Excel, PDF and CSV files (Section 11.10) are for reading and sharing.
 - **Restore:** Settings → Restore → pick a JSON file → a preview alert ("312 entries, 4 accounts, 6 people · last entry 18 Dec") → **a safety copy of the current data is written first** to the app's Documents folder (`fintrack-safety-<timestamp>.json`) → everything is deleted and replaced, keeping the original ids → `DataUpgrade` runs.
 - **Version 1 backups still restore**: their old "For" fields come in as-is and `DataUpgrade` turns them into shares and groups, with identical numbers. A version newer than 2 is refused.
 
@@ -526,6 +536,8 @@ With **Reduce Motion** on, everything that would travel fades instead, and nothi
 
 **Floating tab bar:** **History · Dues · Add · Insights · Profile**. **Add** sits in the middle as a white block with a black `+`; it is the screen shown at launch. A short white bar marks the chosen tab and slides between tabs. Settings opens from Profile.
 
+**Pages opened inside a tab** don't inherit the room that the tab keeps for the floating bar. `PageList`, `actionBar` and the opened history lists read it from the environment (`barRoom`) and keep clear by themselves; sheets set it to 0. A page opened by a navigation stack should not hold a `@Query` with a filter if it can do without: SwiftUI can't tell two filters apart, takes every copy of the page for a new one, and can redraw it without end.
+
 **Sheets** all work the same way: a serif title, an × to close, and one white button at the bottom that says what it will do ("Split between 3", "Add all 3", "Show entries").
 
 ### 11.1 Add (Quick Add): top to bottom
@@ -575,6 +587,7 @@ With **Reduce Motion** on, everything that would travel fades instead, and nothi
   - **Categories:** a list that opens in line to show sub-categories; swipe right to pin, swipe left to archive, a button to reorder.
 - **Quick entry:** **Siri & Back Tap** (Section 11.7) · **Bank SMS & email** (Section 11.8).
 - **Privacy mode** switch, with a line on what it hides (Section 6).
+- **Export:** **Export entries** (Section 11.10) and the **Fintrack design** switch.
 - **Backup:** Export / Restore (Section 9).
 - **About:** the coin, the FINT₹ACK wordmark, version, "Offline · No ads".
 
@@ -606,6 +619,23 @@ With **Reduce Motion** on, everything that would travel fades instead, and nothi
 
 **Tested:** `Tools/ImportTests` reads real .xlsx files made by openpyxl (bank statement with preamble and totals row, personal tracker with text dates, ₹ text, Dr/Cr and accounts) and CSVs (semicolon + decimal comma + quoted line breaks, CRLF with Debit/Credit columns) — all pass. On the simulator a 27-row HDFC statement imported into HDFC Bank and moved its balance by exactly +₹47,473.45; importing it again found all 27 as duplicates; Undo restored every balance.
 
+### 11.10 Export (`Core/Export`, `Features/Export`)
+Settings → Export entries. Choose **Excel, PDF or CSV**, a **period** (last month, this month, financial year April to March, all, custom) and **what's inside**; a preview shows the start of the real file, its name and how many sheets or pages it has. The button makes the file and opens the share sheet.
+
+| Switch | Off leaves out |
+|---|---|
+| Summary | the totals, categories, weeks and tags |
+| People and dues | the Paid for and Dues sheets, and every name in the entries |
+| Income and balances | income entries, the Income column and the accounts. It starts off in privacy mode, because a file is easy to pass on |
+
+- **Fintrack design** (Settings): on gives the coin and wordmark, a black header and serif titles; off gives a plain document with the same numbers. Pages are white in both, so they can be printed. Paper has its own deeper green and orange (`Palette.Paper`). A CSV is text and has no design.
+- **Excel, five sheets:** Summary · Entries · Paid for · Dues · Accounts. In Entries **every rupee of a debit or credit is in exactly one of five columns** (My spending, My treats, To get back, Income, Received back), so the columns add up to the same totals as Insights. In the Fintrack design the totals stand above the header and follow the filter; the plain file has its header in row 1, where other programs look for it, and its totals last.
+- **PDF:** A4. The first page is the summary with accounts and dues; the entries follow. `ReportPlan` works out beforehand what fits on each page, because every row has a fixed height.
+- **CSV:** the Entries table. UTF-8 with a mark so Excel reads Hindi and Gujarati, dates as `2026-11-03`, plain amounts.
+- **Same numbers everywhere:** `ExportReport` asks `Ledger` once; the three formats only lay it out. Dues and accounts run as before → changes → after, so each row adds up by itself. Entries under "No account" are not in the accounts table (as in Profile); a note says how much that is.
+- **Safety:** a note that starts with `=`, `+`, `-` or `@` can't run as a formula in a CSV (notes can come from a bank message). One file is kept in the temporary folder at a time, protected while the phone is locked.
+- **Learned the hard way:** previews on a phone show the ₹ only with the format `[$₹-4009]`, don't draw Excel's own data bars (a row of `▬` works everywhere), don't calculate (each formula needs its value stored beside it), and place a picture only when both its corners are given.
+
 ---
 
 ## 12. Brand: logo & animated splash
@@ -636,7 +666,8 @@ A tap skips it. With **Reduce Motion** on, the finished word stands there from t
 |---|---|
 | "Paid by someone else" (they paid, I owe my share) | Planned next; today "I owe" only appears when someone overpays |
 | Automatic iCloud Drive backup | Not built; manual export / restore works |
-| PDF / Excel / CSV export, Google Sheets sync | Not built (import is built) |
+| Google Sheets sync | Not built (Excel / PDF / CSV export and import are) |
+| Exported files | Checked with Quick Look, the official file schemas and a second program that recalculates every formula; not opened in Microsoft Excel itself yet. An export is for reading and sharing: importing one back would turn transfers into expenses, so use a backup to move data |
 | AI entry and Q&A (on-device Foundation Models) | Not built |
 | Budgets, recurring entries | Not built (no toggles shown) |
 | Import: old .xls, Numbers, PDF statements; per-row Paid for or tags during import | Not supported; edit entries after importing |

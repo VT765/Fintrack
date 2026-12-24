@@ -28,24 +28,71 @@ extension View {
     }
 
     /// A bar pinned under a page for its main action. What scrolls behind it fades out.
-    func actionBar<Bar: View>(margin: CGFloat = Theme.Space.l, ground: Color = Theme.background,
+    func actionBar<Bar: View>(shows: Bool = true, margin: CGFloat = Theme.Space.l, ground: Color = Theme.background,
                               @ViewBuilder _ bar: () -> Bar) -> some View {
-        safeAreaInset(edge: .bottom, spacing: 0) {
-            bar()
-                .padding(.horizontal, margin)
-                .padding(.top, 14)
-                .padding(.bottom, 8)
-                .background {
-                    LinearGradient(stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground, location: 0.25)],
-                                   startPoint: .top, endPoint: .bottom)
-                        .ignoresSafeArea(edges: .bottom)
-                }
-        }
+        modifier(ActionBar(shows: shows, margin: margin, ground: ground, bar: bar()))
     }
+
+    /// Keeps a page that was opened inside a tab clear of the floating tab bar, so its last
+    /// row can be scrolled above it. `PageList` and `actionBar` do this by themselves.
+    func clearOfBar(_ on: Bool = true) -> some View { modifier(ClearOfBar(on: on)) }
 
     /// The heading over a section of rows.
     func boxHeader() -> some View {
         listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0))
+    }
+}
+
+extension EnvironmentValues {
+    /// How much the floating tab bar covers at the bottom; 0 where there is none, as in a sheet.
+    /// The room a tab keeps for it reaches the tab's first page only, not the pages opened on top.
+    @Entry var barRoom: CGFloat = 0
+}
+
+private struct ClearOfBar: ViewModifier {
+    let on: Bool
+    @Environment(\.barRoom) private var room
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: on ? room : 0) }
+    }
+}
+
+private struct ActionBar<Bar: View>: ViewModifier {
+    let shows: Bool
+    let margin: CGFloat
+    let ground: Color
+    let bar: Bar
+    @Environment(\.barRoom) private var room
+    @State private var isOnScreen = false
+    @State private var isCounted = false
+
+    func body(content: Content) -> some View {
+        content
+            // The room is kept here, under the button, and not a second time by the page.
+            .environment(\.barRoom, 0)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    if shows { bar.padding(.horizontal, margin).padding(.top, 14).padding(.bottom, 8) }
+                    Color.clear.frame(height: room)
+                }
+                .background {
+                    if shows {
+                        LinearGradient(stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground, location: 0.25)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .ignoresSafeArea(edges: .bottom)
+                    }
+                }
+            }
+            .onAppear { isOnScreen = true; count(shows && room > 0) }
+            .onDisappear { isOnScreen = false; count(false) }
+            .onChange(of: shows && room > 0) { _, pinned in count(pinned && isOnScreen) }
+    }
+
+    /// Tells the tab bar whether a button stands right over it.
+    private func count(_ pinned: Bool) {
+        guard pinned != isCounted else { return }
+        isCounted = pinned
+        AppRouter.shared.pinnedBars += pinned ? 1 : -1
     }
 }
 
@@ -56,6 +103,7 @@ struct PageList<Content: View>: View {
         List { Group { content }.boxRow() }
             .boxList()
             .contentMargins(.top, 10, for: .scrollContent)
+            .clearOfBar()
             .background(Theme.background)
     }
 }
@@ -212,8 +260,9 @@ struct SheetPage<Content: View, Extra: View>: View {
             }
         }
         .foregroundStyle(Theme.textPrimary)
-        // Styles don't reach a sheet from the screen that opens it.
+        // Styles don't reach a sheet from the screen that opens it. The tab bar's room does, but there is no bar.
         .toggleStyle(BoxSwitchStyle())
+        .environment(\.barRoom, 0)
         .presentationBackground(ground)
         // Square corners only take effect on a sheet that names its heights.
         .presentationDetents([.large])

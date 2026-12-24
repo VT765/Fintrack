@@ -45,6 +45,19 @@ nonisolated enum Palette {
     /// and today's number in it. It has to work both ways, so it sits in the middle.
     static let calendar = 0x7C7C7C
 
+    /// Exported files are white, to be read and printed anywhere. The app's own green and
+    /// orange are made for black and are too pale there, so paper has deeper ones.
+    enum Paper {
+        static let ink = 0x0D0D0D
+        static let grey = 0x5F5F5F
+        /// Bars and dashes that only fill a place.
+        static let quiet = 0x949494
+        static let line = 0xDEDEDE
+        static let tile = 0xF1F1F1
+        static let green = 0x067A48
+        static let orange = 0xB4490F
+    }
+
     static let grounds = [background, surface, elevated]
     static let brights = [red, blue, green, orange]
     static let swipes = [deepRed, deepBlue, quiet]

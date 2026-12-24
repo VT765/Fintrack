@@ -68,6 +68,12 @@ for (a, b) in [(Palette.text, Palette.quiet), (Palette.quiet, Palette.green), (P
 check("The calendar's grey", "white on it", white, on: RGB(Palette.calendar), atLeast: 3)
 check("The calendar's grey", "on a sheet", RGB(Palette.calendar), on: RGB(Palette.surface), atLeast: 3)
 
+// Exported files: white paper, the grey row of totals, and the black header.
+for text in [Palette.Paper.ink, Palette.Paper.grey, Palette.Paper.green, Palette.Paper.orange] { check("Text on paper", hex(text), RGB(text), on: white, atLeast: 4.5) }
+check("Text on paper", "totals", RGB(Palette.Paper.ink), on: RGB(Palette.Paper.tile), atLeast: 4.5)
+check("Text on paper", "grey on the header", RGB(Palette.textSecondary), on: RGB(Palette.background), atLeast: 4.5)
+check("Grey bars on paper", "on white", RGB(Palette.Paper.quiet), on: white, atLeast: 3)
+
 // Categories: every colour a user could store, in steps of 17 per channel.
 for r in stride(from: 0, through: 255, by: 17) {
     for g in stride(from: 0, through: 255, by: 17) {

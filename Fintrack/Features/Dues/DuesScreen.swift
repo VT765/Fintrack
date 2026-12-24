@@ -378,15 +378,11 @@ struct PersonDetail: View {
     var body: some View {
         let due = Ledger.due(person: person.id, entries: entries.ledger)
         HistoryList(title: person.name, fixedPersonId: person.id)
-            .safeAreaInset(edge: .bottom) {
-                if due != 0 {
-                    MainButton(title: due > 0 ? "Settle up" : "Pay back",
-                               detail: due > 0 ? "Owes \(Money.format(due))" : "You owe \(Money.format(-due))") {
-                        Haptics.select()
-                        settle = true
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
+            .actionBar(shows: due != 0) {
+                MainButton(title: due > 0 ? "Settle up" : "Pay back",
+                           detail: due > 0 ? "Owes \(Money.format(due))" : "You owe \(Money.format(-due))") {
+                    Haptics.select()
+                    settle = true
                 }
             }
             .sheet(isPresented: $settle) {
